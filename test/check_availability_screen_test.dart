@@ -852,49 +852,68 @@ void main() {
               ),
             ]);
 
-        testWidgets('0 m → red "Out of stock" pill, no location, no number', (
-          tester,
-        ) async {
+        // Business rule (meters only): < 10 unavailable, 10..50 low stock
+        // (quantity hidden), > 50 available.
+        testWidgets('0 m → red "Currently unavailable" pill, no location, '
+            'no number', (tester) async {
           await checkMeters(tester, 0);
 
-          expect(find.text('Out of stock'), findsOneWidget);
+          expect(find.text('Currently unavailable'), findsOneWidget);
           expect(find.text('Available'), findsNothing);
           expect(find.text('LOC-01'), findsNothing);
           expect(_pillColor(tester, 'out'), AppColors.stockBadgeOutBg);
         });
 
-        testWidgets('99 m → yellow "contact support" pill, not the quantity', (
-          tester,
-        ) async {
-          await checkMeters(tester, 99);
+        testWidgets('9.99 m (just under the unavailable floor) → red '
+            '"Currently unavailable" pill, not the quantity', (tester) async {
+          await checkMeters(tester, 9.99);
 
-          expect(find.text('Contact Support for inquiries'), findsOneWidget);
+          expect(find.text('Currently unavailable'), findsOneWidget);
+          expect(find.textContaining('9.99'), findsNothing);
+          expect(_pillColor(tester, 'out'), AppColors.stockBadgeOutBg);
+        });
+
+        testWidgets('10 m (the low-stock floor) → yellow "contact the orders '
+            'department" pill, not the quantity', (tester) async {
+          await checkMeters(tester, 10);
+
+          expect(
+            find.text(
+              'For more information, please contact the orders department.',
+            ),
+            findsOneWidget,
+          );
           expect(find.text('Available'), findsNothing);
-          expect(find.textContaining('99'), findsNothing);
           expect(find.text('LOC-01'), findsNothing);
           expect(_pillColor(tester, 'low'), AppColors.stockBadgeLowBg);
         });
 
-        testWidgets('100 m (the boundary) → yellow "contact support" pill', (
-          tester,
-        ) async {
-          await checkMeters(tester, 100);
+        testWidgets('50 m (the low-stock ceiling) → yellow pill, not the '
+            'quantity', (tester) async {
+          await checkMeters(tester, 50);
 
-          expect(find.text('Contact Support for inquiries'), findsOneWidget);
+          expect(
+            find.text(
+              'For more information, please contact the orders department.',
+            ),
+            findsOneWidget,
+          );
           expect(find.text('Available'), findsNothing);
-          expect(find.textContaining('100'), findsNothing);
+          expect(find.textContaining('50 m'), findsNothing);
           expect(_pillColor(tester, 'low'), AppColors.stockBadgeLowBg);
         });
 
-        testWidgets('100.01 m → green "Available" pill, not the quantity', (
+        testWidgets('50.01 m → green "Available" pill, not the quantity', (
           tester,
         ) async {
-          await checkMeters(tester, 100.01);
+          await checkMeters(tester, 50.01);
 
           expect(find.text('Available'), findsOneWidget);
-          expect(find.textContaining('100.01'), findsNothing);
+          expect(find.textContaining('50.01'), findsNothing);
           expect(
-            find.textContaining('Contact Support for inquiries'),
+            find.text(
+              'For more information, please contact the orders department.',
+            ),
             findsNothing,
           );
           expect(
@@ -917,23 +936,24 @@ void main() {
         });
 
         testWidgets('a non-meters unit with stock → green "Available" pill, '
-            'the meters threshold does not apply and no quantity is shown', (
+            'the meters bands do not apply and no quantity is shown', (
           tester,
         ) async {
           await checkWith(tester, const [
             StockLocationAvailability(
               locationCode: 'LOC-01',
-              remainingQuantity: 15,
+              remainingQuantity: 5,
               unitOfMeasureCode: 'YD',
             ),
           ]);
 
           expect(find.text('Available'), findsOneWidget);
-          expect(find.text('15 YD'), findsNothing);
-          expect(find.text('15'), findsNothing);
+          expect(find.text('5 YD'), findsNothing);
           expect(find.text('LOC-01'), findsNothing);
           expect(
-            find.textContaining('Contact Support for inquiries'),
+            find.text(
+              'For more information, please contact the orders department.',
+            ),
             findsNothing,
           );
           expect(
@@ -942,9 +962,8 @@ void main() {
           );
         });
 
-        testWidgets('a non-meters unit summing to zero → red "Out of stock"', (
-          tester,
-        ) async {
+        testWidgets('a non-meters unit summing to zero → red "Currently '
+            'unavailable"', (tester) async {
           await checkWith(tester, const [
             StockLocationAvailability(
               locationCode: 'LOC-01',
@@ -953,7 +972,7 @@ void main() {
             ),
           ]);
 
-          expect(find.text('Out of stock'), findsOneWidget);
+          expect(find.text('Currently unavailable'), findsOneWidget);
           expect(find.text('Available'), findsNothing);
           expect(_pillColor(tester, 'out'), AppColors.stockBadgeOutBg);
         });
@@ -1437,7 +1456,7 @@ void main() {
               availabilityByLocation: const [
                 StockLocationAvailability(
                   locationCode: 'DXB-01',
-                  remainingQuantity: 22,
+                  remainingQuantity: 72,
                   unitOfMeasureCode: 'MT',
                 ),
               ],
@@ -1449,12 +1468,12 @@ void main() {
               availabilityByLocation: const [
                 StockLocationAvailability(
                   locationCode: 'DXB-01',
-                  remainingQuantity: 9,
+                  remainingQuantity: 60,
                   unitOfMeasureCode: 'MT',
                 ),
                 StockLocationAvailability(
                   locationCode: 'SHJ-02',
-                  remainingQuantity: 30,
+                  remainingQuantity: 80,
                   unitOfMeasureCode: 'MT',
                 ),
               ],
@@ -1543,9 +1562,9 @@ void main() {
                   find.byKey(const ValueKey('similar-fabric-quantity-200209')),
                 )
                 .data,
-            '22 m available',
+            '72 m available',
           );
-          // Several locations → a warehouse count, never 9 + 30 = 39.
+          // Several locations → a warehouse count, never 60 + 80 = 140.
           expect(
             tester
                 .widget<Text>(
@@ -1554,7 +1573,7 @@ void main() {
                 .data,
             'Available across 2 warehouses',
           );
-          expect(find.textContaining('39'), findsNothing);
+          expect(find.textContaining('140'), findsNothing);
           expect(tester.takeException(), isNull);
         },
       );
@@ -1860,10 +1879,17 @@ void main() {
           find.byKey(const ValueKey('variation-detail-location-status-out')),
           findsOneWidget,
         );
-        // Each location's own real quantity (MT shown as "m"); never a
-        // summed total.
+        // An available location (> 50 m) shows its own real quantity (MT
+        // shown as "m"); a low-stock location (10..50 m) shows its status
+        // label only. Never a summed total.
         expect(find.text('150 m available'), findsOneWidget);
-        expect(find.text('40 m available'), findsOneWidget);
+        expect(find.textContaining('40'), findsNothing);
+        expect(
+          find.text(
+            'For more information, please contact the orders department.',
+          ),
+          findsOneWidget,
+        );
         expect(find.textContaining('190'), findsNothing);
         // A count of stocked locations — not a quantity.
         expect(find.text('Available across 2 warehouses'), findsOneWidget);

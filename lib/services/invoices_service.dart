@@ -71,7 +71,11 @@ class InvoicesService {
   /// The fixed `per_page` size sent on every request — page 1 and every
   /// subsequent `loadNextPage()` call alike — so the effective page size
   /// never drifts across a paging session.
-  final int _perPage = ApiConfig.businessCentralDefaultPerPage;
+  /// Business Central's largest allowed page rather than the 25-row
+  /// default: these lists are read top-to-bottom and a customer's invoices
+  /// arrive several lines per document, so a small page meant several
+  /// sequential round trips before the first screenful was complete.
+  final int _perPage = ApiConfig.businessCentralMaxPerPage;
 
   bool _isLoadingFirstPage = false;
   bool _isLoadingMore = false;
@@ -82,8 +86,9 @@ class InvoicesService {
   /// result instead of corrupting the freshly-refreshed rows.
   int _generation = 0;
 
-  /// Flat invoice-line rows loaded so far, oldest page first, in exact
-  /// backend order — never sorted or grouped by `Document_No`. Never
+  /// Flat invoice-line rows loaded so far, first-loaded page first, in exact
+  /// backend order (the API returns newest invoice first, a page being a set
+  /// of whole invoices) — never sorted or grouped by `Document_No`. Never
   /// mutated in place — always replaced wholesale so callers holding a
   /// previous reference never see a partially-updated list.
   List<BusinessCentralInvoiceLine> get lines => _lines;

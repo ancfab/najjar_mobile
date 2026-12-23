@@ -13,7 +13,7 @@
     "clear": "Effacer",
     "selectDate": "Sélectionner une date",
     "errorGeneric": "Une erreur s'est produite. Veuillez réessayer.",
-    "contactSupportForInquiries": "Contactez le support pour toute demande",
+    "contactSupportForInquiries": "Pour plus d'informations, veuillez contacter le service des commandes.",
     "available": "Disponible"
   },
   "language": {
@@ -44,7 +44,6 @@
     "noAvailabilityFound": "Aucune disponibilité trouvée pour « {code} ».",
     "catalogueLookupError": "Une erreur s'est produite. Veuillez réessayer.",
     "checkAvailabilityUnavailable": "Temporairement indisponible.",
-    "settingsComingSoon": "Écran des paramètres bientôt disponible",
     "scanFabricAvailability": "Scanner la disponibilité du tissu",
     "checkAvailability": "Vérifier la disponibilité",
     "enterCatalogueCode": "Saisissez le code du catalogue",
@@ -60,8 +59,8 @@
     "catalogueGroupTotalInventory": "Total du groupe : {amount}",
     "catalogueSelectVariation": "Sélectionnez une variante",
     "checkVariationAction": "Vérifier",
-    "stockOutOfStock": "Rupture de stock",
-    "stockExpectedBy": "Stock attendu d'ici le {date}"
+    "stockOutOfStock": "Actuellement indisponible",
+    "stockExpectedBy": "Disponibilité prévue le : {date}"
   },
   "stockCheck": {
     "title": "Vérifier la disponibilité",
@@ -94,13 +93,17 @@
   "balanceCard": {
     "label": "SOLDE ACTUEL",
     "semanticsCurrent": "Solde actuel {amount}",
-    "semanticsHint": "Ouvre les détails du solde du compte"
+    "semanticsHint": "Ouvre les détails du solde du compte",
+    "lastSavedNote": "Dernier solde enregistré — actualisation impossible"
   },
   "currentBalance": {
     "errorGeneric": "Impossible de charger les données pour le moment.",
     "errorTemporarilyUnavailable": "Temporairement indisponible."
   },
   "accountBalance": {
+    "invoiceUnavailable": "Aucun document de facture n'est disponible pour cette opération.",
+    "downloadCancelled": "Téléchargement annulé.",
+    "downloadFailed": "Impossible de créer le PDF de la facture. Veuillez réessayer.",
     "unableToLoad": "Impossible de charger le solde du compte.",
     "exportFailed": "Impossible de générer le relevé de compte. Veuillez réessayer.",
     "fullHistoryUnavailable": "L'historique complet des transactions n'est pas encore disponible.",
@@ -176,6 +179,9 @@
     "quantityAtPrice": "{quantity} x {unitPrice}"
   },
   "orderDetail": {
+    "downloadPdf": "Télécharger le PDF",
+    "downloadCancelled": "Téléchargement annulé.",
+    "downloadFailed": "Impossible de créer le PDF. Veuillez réessayer.",
     "unableToLoad": "Impossible de charger les détails de la commande.",
     "temporarilyUnavailable": "Temporairement indisponible.",
     "orderNotFoundTitle": "Commande introuvable",
@@ -192,7 +198,12 @@
     "viewTimelineAction": "VOIR LE SUIVI DE LA COMMANDE",
     "invoiceHeader": "FACTURE",
     "viewInvoiceAction": "VOIR LA FACTURE",
-    "customerLabel": "Client"
+    "customerLabel": "Client",
+    "zebraHeader": "DÉTAILS ZEBRA DE LA COMMANDE",
+    "zebraStatusLabel": "Statut",
+    "zebraSalespersonLabel": "Vendeur",
+    "zebraMemoLabel": "Remarque",
+    "zebraDimensions": "{width} x {length} m ({area} m²)"
   },
   "orderStatus": {
     "delivered": "Livrée",
@@ -221,8 +232,9 @@
     "unableToLoad": "Impossible de charger les factures.",
     "unableToLoadMore": "Impossible de charger plus de factures.",
     "loadMore": "Charger plus",
-    "linesCount": "{count} lignes",
-    "overdueScopeNote": "Toutes les factures sont affichées — le statut de retard par facture n'est pas encore disponible via l'API. Le total en retard sur l'accueil est une donnée en direct."
+    "downloadCancelled": "Téléchargement annulé.",
+    "downloadFailed": "Impossible de créer le PDF de la facture. Veuillez réessayer.",
+    "linesCount": "{count} lignes"
   },
   "invoiceDetails": {
     "title": "Détails de la facture",
@@ -326,7 +338,8 @@
     "directHotlineLabel": "LIGNE DIRECTE",
     "hoursFallback": "Les horaires d'assistance pour {region} seront confirmés prochainement.",
     "hotlineFallback": "Les numéros de la ligne directe pour {region} seront ajoutés prochainement.",
-    "callNumber": "Appeler {number}"
+    "callNumber": "Appeler {number}",
+    "mapsUnavailable": "Impossible d'ouvrir la carte. Veuillez réessayer."
   },
   "supportAction": {
     "heading": "Assistance directe par un spécialiste",
@@ -387,6 +400,11 @@
     "mainOfficeLabel": "SIÈGE PRINCIPAL",
     "callUsLabel": "APPELEZ-NOUS",
     "callNumber": "Appeler le {number}",
+    "chatOnWhatsAppNumber": "Discuter sur WhatsApp avec le {number}",
+    "whatsAppAction": "WhatsApp",
+    "whatsappOpenFailed": "Impossible d'ouvrir WhatsApp pour le {number}. Veuillez réessayer plus tard.",
+    "openInMaps": "Ouvrir {address} dans la carte",
+    "mapsUnavailable": "Impossible d'ouvrir la carte. Veuillez réessayer.",
     "dialerUnavailable": "Impossible d'ouvrir le composeur téléphonique. Veuillez réessayer.",
     "locationsLabel": "SITES",
     "regionalContactsLabel": "CONTACTS RÉGIONAUX",

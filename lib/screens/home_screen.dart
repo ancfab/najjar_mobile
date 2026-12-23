@@ -7,11 +7,13 @@ import '../localization/translations.dart';
 import '../models/home_dashboard_data.dart';
 import '../services/auth_service.dart';
 import '../services/business_central_error_mapper.dart';
+import '../services/cached_current_balance_store.dart';
 import '../services/current_balance_data_source.dart';
 import '../services/current_balance_service.dart';
 import '../services/demo_current_balance_data_source.dart';
 import '../services/home_dashboard_service.dart';
 import '../services/last_payment_data_source.dart';
+import '../services/snapshot_current_balance_data_source.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_shadows.dart';
@@ -61,15 +63,22 @@ enum _CurrentBalanceUiState { loading, loaded, error }
 ///
 /// TEMPORARY CLIENT DEMO MODE indirection: when `useDemo` is true this
 /// returns [DemoCurrentBalanceDataSource] instead of
-/// [LiveCurrentBalanceDataSource] — the live service, data source, and
-/// calculation are untouched and fully restored once the flag is set back to
-/// `false`.
+/// [SnapshotCurrentBalanceDataSource] — the live services and calculation
+/// are untouched and fully restored once the flag is set back to `false`.
+///
+/// The live default is [SnapshotCurrentBalanceDataSource] (two parallel
+/// requests) rather than [LiveCurrentBalanceDataSource] (one request per
+/// ledger page, sequentially): the sweep left the card spinning for 10–15
+/// seconds on a real account, and the balance it computed could disagree
+/// with the figure the Account Balance screen already showed for the same
+/// customer. [LiveCurrentBalanceDataSource] remains for anything that needs
+/// the balance derived from the ledger rows themselves.
 CurrentBalanceDataSource resolveDefaultCurrentBalanceDataSource({
   bool useDemo = DemoConfig.useDemoCurrentBalance,
 }) {
   return useDemo
       ? const DemoCurrentBalanceDataSource()
-      : LiveCurrentBalanceDataSource();
+      : SnapshotCurrentBalanceDataSource();
 }
 
 class HomeScreen extends StatefulWidget {
@@ -78,6 +87,7 @@ class HomeScreen extends StatefulWidget {
     this.dashboardService,
     this.lastPaymentSource,
     this.currentBalanceSource,
+    this.currentBalanceCache,
     this.authService,
   });
 
@@ -90,10 +100,9 @@ class HomeScreen extends StatefulWidget {
   final HomeDashboardService? dashboardService;
 
   /// Last Payment data seam. Defaults (lazily, in State) to
-  /// [CustomerDetailsLastPaymentDataSource] — the customer's own
-  /// `customer_details` snapshot's `lastPaymentAmount`/`lastPaymentDate`
-  /// fields (product decision, 2026-09-03); overridable so tests can inject
-  /// a fake.
+  /// [LiveLastPaymentDataSource] — the newest row of the Payments endpoint
+  /// and its posting date (product decision, 2026-09-30); overridable so
+  /// tests can inject a fake.
   final LastPaymentDataSource? lastPaymentSource;
 
   /// Current Balance data seam. Defaults (lazily, in State) via
@@ -105,6 +114,15 @@ class HomeScreen extends StatefulWidget {
   /// overridable so tests (and the demo flag) can inject a fake instead of
   /// exercising real HTTP/secure storage.
   final CurrentBalanceDataSource? currentBalanceSource;
+
+  /// Last-known Current Balance seam. Defaults (lazily, in State) to
+  /// [SecureCachedCurrentBalanceStore], so the card can show the previously
+  /// computed figure the moment the screen opens rather than holding a
+  /// spinner for the whole ledger sweep [currentBalanceSource] performs —
+  /// the sweep still runs, and its result still replaces whatever the cache
+  /// supplied. Overridable so tests can inject a fake instead of exercising
+  /// real secure storage.
+  final CachedCurrentBalanceStore? currentBalanceCache;
 
   /// Authenticated-username display seam — used only to read the current
   /// session for [HomeHeader]'s display, never to decide authentication
@@ -133,12 +151,16 @@ class _HomeScreenState extends State<HomeScreen> {
   late final LastPaymentDataSource _lastPaymentSource;
 
   /// Set only when this State created its own
-  /// [CustomerDetailsLastPaymentDataSource] (no [HomeScreen.lastPaymentSource]
+  /// [LiveLastPaymentDataSource] (no [HomeScreen.lastPaymentSource]
   /// was injected) — the only instance this screen ever closes.
-  CustomerDetailsLastPaymentDataSource? _ownedLastPaymentSource;
+  LiveLastPaymentDataSource? _ownedLastPaymentSource;
 
   late final CurrentBalanceDataSource _currentBalanceSource =
       widget.currentBalanceSource ?? resolveDefaultCurrentBalanceDataSource();
+
+  /// Last-known Current Balance store — see [HomeScreen.currentBalanceCache].
+  late final CachedCurrentBalanceStore _currentBalanceCache =
+      widget.currentBalanceCache ?? SecureCachedCurrentBalanceStore();
 
   /// Authenticated-username display seam actually used by [_loadUsername] —
   /// resolved in [initState], mirroring [_dashboardService]'s exact
@@ -184,6 +206,20 @@ class _HomeScreenState extends State<HomeScreen> {
   /// superseded and discard its result instead of corrupting fresher state.
   int _currentBalanceRequestId = 0;
 
+  /// Whether the amount currently on the card came from
+  /// [_currentBalanceCache] and has not yet been replaced by a live result.
+  /// Decides what a failed fetch does: a cached figure is kept on screen
+  /// (labelled, see [_currentBalanceNote]) because showing the last known
+  /// balance beats showing nothing, while a figure that was already
+  /// confirmed live this session keeps the existing error-card behaviour.
+  bool _currentBalanceIsFromCache = false;
+
+  /// Set when a live fetch failed while a cached figure was on screen —
+  /// the only state in which the card tells the user it is showing a saved
+  /// balance. While a refresh is merely still running, the cached figure is
+  /// shown unlabelled, since it is about to be replaced either way.
+  bool _currentBalanceRefreshFailed = false;
+
   // Last Payment row state — loaded live from customer_details.
   _LastPaymentUiState _lastPaymentState = _LastPaymentUiState.loading;
   LastPaymentSummary? _lastPaymentEntry;
@@ -215,7 +251,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (injectedLastPaymentSource != null) {
       _lastPaymentSource = injectedLastPaymentSource;
     } else {
-      final owned = CustomerDetailsLastPaymentDataSource();
+      final owned = LiveLastPaymentDataSource();
       _ownedLastPaymentSource = owned;
       _lastPaymentSource = owned;
     }
@@ -325,19 +361,30 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() {
       _currentBalanceState = _CurrentBalanceUiState.loading;
       _currentBalanceOutcome = null;
+      _currentBalanceIsFromCache = false;
+      _currentBalanceRefreshFailed = false;
     });
+    // Deliberately not awaited: the cached figure is a head start for the
+    // spinner, never a gate on the live fetch below. Whichever resolves
+    // first renders, and the live result always wins (see
+    // _showCachedCurrentBalance's own guards).
+    unawaited(_showCachedCurrentBalance(requestId));
     try {
       final result = await _currentBalanceSource.fetchCurrentBalance();
       if (!mounted || requestId != _currentBalanceRequestId) return;
       setState(() {
         _currentBalanceAmount = result;
         _currentBalanceState = _CurrentBalanceUiState.loaded;
+        _currentBalanceIsFromCache = false;
+        _currentBalanceRefreshFailed = false;
       });
+      await _currentBalanceCache.save(result);
     } on SessionExpiredException {
       // The centralized session coordinator has already cleared the
       // session and is navigating to Login — show nothing here.
     } on BusinessCentralFailureException catch (error) {
       if (!mounted || requestId != _currentBalanceRequestId) return;
+      if (_keepCachedCurrentBalance()) return;
       setState(() {
         _currentBalanceOutcome = error.outcome;
         _currentBalanceState = _CurrentBalanceUiState.error;
@@ -346,11 +393,45 @@ class _HomeScreenState extends State<HomeScreen> {
       // Covers CurrentBalanceInconsistentCurrencyException and any other
       // unexpected failure with the same generic, safe retry copy.
       if (!mounted || requestId != _currentBalanceRequestId) return;
+      if (_keepCachedCurrentBalance()) return;
       setState(() {
         _currentBalanceOutcome = null;
         _currentBalanceState = _CurrentBalanceUiState.error;
       });
     }
+  }
+
+  /// Renders the last balance computed for this account, if one was saved,
+  /// while the live fetch started by [_loadCurrentBalance] is still running.
+  ///
+  /// Applies only while that same request is still the newest one *and* the
+  /// card is still in its loading state, so a live result (or a newer load)
+  /// that resolved first is never overwritten by the older cached figure.
+  Future<void> _showCachedCurrentBalance(int requestId) async {
+    final cached = await _currentBalanceCache.load();
+    if (cached == null) return;
+    if (!mounted || requestId != _currentBalanceRequestId) return;
+    if (_currentBalanceState != _CurrentBalanceUiState.loading) return;
+    setState(() {
+      _currentBalanceAmount = cached.amount;
+      _currentBalanceState = _CurrentBalanceUiState.loaded;
+      _currentBalanceIsFromCache = true;
+    });
+  }
+
+  /// Whether a failed live fetch should leave the cached figure on screen
+  /// (labelled as saved) instead of replacing it with the error card.
+  /// Returns `false` — meaning "show the error" — whenever the amount on
+  /// screen was confirmed live this session, or there is no amount at all.
+  bool _keepCachedCurrentBalance() {
+    if (!_currentBalanceIsFromCache || _currentBalanceAmount == null) {
+      return false;
+    }
+    setState(() {
+      _currentBalanceState = _CurrentBalanceUiState.loaded;
+      _currentBalanceRefreshFailed = true;
+    });
+    return true;
   }
 
   /// Maps [_currentBalanceOutcome] to controlled, safe user-facing copy —
@@ -376,11 +457,10 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  /// Loads the most recent payment from `customer_details`'
-  /// `lastPaymentAmount`/`lastPaymentDate` fields for the Last Payment row
-  /// (see [CustomerDetailsLastPaymentDataSource]). Independent of
+  /// Loads the most recent payment from the Payments endpoint for the Last
+  /// Payment row (see [LiveLastPaymentDataSource]). Independent of
   /// [loadHomeDashboardData]/[refreshHomeDashboardData], so a
-  /// customer-details failure never blanks out Balance/Orders/Invoices, and
+  /// payments failure never blanks out Balance/Orders/Invoices, and
   /// vice versa. Also serves as the retry action after an error.
   ///
   /// On HTTP 401, [LastPaymentDataSource] throws [SessionExpiredException]
@@ -433,12 +513,14 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   /// Formats [entry.amount] as an absolute, never-negative value per the
-  /// confirmed display rule. `customer_details` carries no currency field
-  /// at all (unlike the Payments-list endpoint this row used to source
-  /// from), so this always renders the plain figure via
-  /// [formatCurrencyOrUnknown] — no prefix, never a guessed `$`/code.
+  /// confirmed display rule, prefixed with the payment's own currency code
+  /// when the source has one; otherwise the plain figure via
+  /// [formatCurrencyOrUnknown] — never a guessed `$`/code.
   String _formatLastPaymentAmount(LastPaymentSummary entry) {
-    return formatCurrencyOrUnknown(entry.amount.abs(), currencyCode: null);
+    return formatCurrencyOrUnknown(
+      entry.amount.abs(),
+      currencyCode: entry.currencyCode,
+    );
   }
 
   // Opens the Profile (Edit Profile) screen from the header avatar/name tap.
@@ -446,14 +528,6 @@ class _HomeScreenState extends State<HomeScreen> {
     Navigator.of(
       context,
     ).push(MaterialPageRoute(builder: (_) => EditProfileScreen()));
-  }
-
-  // Handles the header gear icon tap.
-  void _openSettings() {
-    // confirmation. Showing a safe placeholder instead of navigating.
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(context.t('home.settingsComingSoon'))),
-    );
   }
 
   // Opens the Account Balance drill-down from the balance hero card,
@@ -487,8 +561,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void _openOverdueInvoices() {
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) =>
-            const InvoicesScreen(filter: InvoiceStatusFilter.overdue),
+        builder: (_) => InvoicesScreen(filter: InvoiceStatusFilter.overdue),
       ),
     );
   }
@@ -541,7 +614,6 @@ class _HomeScreenState extends State<HomeScreen> {
             HomeHeader(
               userName: _username ?? context.t('home.defaultUserLabel'),
               onAvatarTap: _openProfile,
-              onSettingsTap: _openSettings,
             ),
             Expanded(
               child: RefreshIndicator(
@@ -632,6 +704,9 @@ class _HomeScreenState extends State<HomeScreen> {
         return BalanceCard(
           amount: _formatCurrentBalanceAmount(result),
           onTap: _openAccountBalance,
+          note: _currentBalanceRefreshFailed
+              ? context.t('balanceCard.lastSavedNote')
+              : null,
         );
     }
   }
@@ -697,9 +772,9 @@ class _HomeScreenState extends State<HomeScreen> {
         final date = entry.date;
         return LastPaymentCard(
           amount: _formatLastPaymentAmount(entry),
-          // customer_details can report an amount with no accompanying
-          // date — shown as an empty date string rather than a fabricated
-          // one; the amount alone is still real, confirmed data.
+          // A source can report an amount with no accompanying date
+          // (customer_details) — shown as an empty date string rather than
+          // a fabricated one; the amount alone is still real data.
           date: date == null ? '' : formatMonthDay(date),
         );
     }

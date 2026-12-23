@@ -13,7 +13,7 @@
     "clear": "Clear",
     "selectDate": "Select date",
     "errorGeneric": "Something went wrong. Please try again.",
-    "contactSupportForInquiries": "Contact Support for inquiries",
+    "contactSupportForInquiries": "For more information, please contact the orders department.",
     "available": "Available"
   },
   "language": {
@@ -44,7 +44,6 @@
     "noAvailabilityFound": "No availability found for \"{code}\".",
     "catalogueLookupError": "Something went wrong. Please try again.",
     "checkAvailabilityUnavailable": "Temporarily unavailable.",
-    "settingsComingSoon": "Settings screen coming soon",
     "scanFabricAvailability": "Scan Fabric Availability",
     "checkAvailability": "Check Availability",
     "enterCatalogueCode": "Enter Catalogue Code",
@@ -60,8 +59,8 @@
     "catalogueGroupTotalInventory": "Group total: {amount}",
     "catalogueSelectVariation": "Select a variation",
     "checkVariationAction": "Check",
-    "stockOutOfStock": "Out of stock",
-    "stockExpectedBy": "Stock expected by {date}"
+    "stockOutOfStock": "Currently unavailable",
+    "stockExpectedBy": "Expected available on: {date}"
   },
   "stockCheck": {
     "title": "Check availability",
@@ -94,13 +93,17 @@
   "balanceCard": {
     "label": "CURRENT BALANCE",
     "semanticsCurrent": "Current balance {amount}",
-    "semanticsHint": "Opens account balance details"
+    "semanticsHint": "Opens account balance details",
+    "lastSavedNote": "Last saved balance — couldn't refresh"
   },
   "currentBalance": {
     "errorGeneric": "Couldn't load data right now.",
     "errorTemporarilyUnavailable": "Temporarily unavailable."
   },
   "accountBalance": {
+    "invoiceUnavailable": "No invoice document is available for this transaction.",
+    "downloadCancelled": "Download cancelled.",
+    "downloadFailed": "Couldn't create the invoice PDF. Please try again.",
     "unableToLoad": "Unable to load account balance.",
     "exportFailed": "Could not generate the account statement. Please try again.",
     "fullHistoryUnavailable": "Full transaction history is not available yet.",
@@ -176,6 +179,9 @@
     "quantityAtPrice": "{quantity} x {unitPrice}"
   },
   "orderDetail": {
+    "downloadPdf": "Download PDF",
+    "downloadCancelled": "Download cancelled.",
+    "downloadFailed": "Couldn't create the PDF. Please try again.",
     "unableToLoad": "Unable to load order details.",
     "temporarilyUnavailable": "Temporarily unavailable.",
     "orderNotFoundTitle": "Order Not Found",
@@ -192,7 +198,12 @@
     "viewTimelineAction": "VIEW ORDER TIMELINE",
     "invoiceHeader": "INVOICE",
     "viewInvoiceAction": "VIEW INVOICE",
-    "customerLabel": "Customer"
+    "customerLabel": "Customer",
+    "zebraHeader": "ZEBRA ORDER DETAILS",
+    "zebraStatusLabel": "Status",
+    "zebraSalespersonLabel": "Salesperson",
+    "zebraMemoLabel": "Note",
+    "zebraDimensions": "{width} x {length} m ({area} m²)"
   },
   "orderStatus": {
     "delivered": "Delivered",
@@ -221,8 +232,9 @@
     "unableToLoad": "Unable to load invoices.",
     "unableToLoadMore": "Could not load more invoices.",
     "loadMore": "Load more",
-    "linesCount": "{count} lines",
-    "overdueScopeNote": "Showing all invoices — per-invoice overdue status is not available from the API yet. The overdue total on Home is live data."
+    "downloadCancelled": "Download cancelled.",
+    "downloadFailed": "Couldn't create the invoice PDF. Please try again.",
+    "linesCount": "{count} lines"
   },
   "invoiceDetails": {
     "title": "Invoice Details",
@@ -326,7 +338,8 @@
     "directHotlineLabel": "DIRECT HOTLINE",
     "hoursFallback": "Support hours for {region} will be confirmed soon.",
     "hotlineFallback": "Hotline numbers for {region} will be added soon.",
-    "callNumber": "Call {number}"
+    "callNumber": "Call {number}",
+    "mapsUnavailable": "Unable to open maps. Please try again."
   },
   "supportAction": {
     "heading": "Live Specialist Support",
@@ -387,6 +400,11 @@
     "mainOfficeLabel": "MAIN OFFICE",
     "callUsLabel": "CALL US",
     "callNumber": "Call {number}",
+    "chatOnWhatsAppNumber": "Chat on WhatsApp with {number}",
+    "whatsAppAction": "WhatsApp",
+    "whatsappOpenFailed": "Couldn't open WhatsApp for {number}. Please try again later.",
+    "openInMaps": "Open {address} in maps",
+    "mapsUnavailable": "Unable to open maps. Please try again.",
     "dialerUnavailable": "Unable to open the phone dialer. Please try again.",
     "locationsLabel": "LOCATIONS",
     "regionalContactsLabel": "REGIONAL CONTACTS",

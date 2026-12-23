@@ -14,6 +14,7 @@ import '../services/stock_lookup_service.dart';
 import '../services/support_region_service.dart';
 import '../services/whatsapp_launcher.dart';
 import '../theme/app_colors.dart';
+import '../utils/date_time_format.dart';
 import '../utils/responsive.dart';
 import '../utils/user_initials.dart';
 import '../widgets/availability_search_card.dart';
@@ -828,15 +829,27 @@ class _SimilarFabricCard extends StatelessWidget {
     final color = level == StockAvailabilityLevel.low
         ? AppColors.stockBadgeLowText
         : AppColors.stockBadgeAvailableText;
+    // Locations that can sell, each judged on its own quantity.
     final stocked = result.availabilityByLocation
-        .where((location) => location.remainingQuantity > 0)
+        .where(
+          (location) =>
+              location.availabilityLevel != StockAvailabilityLevel.outOfStock,
+        )
         .toList();
-    final availabilityText = stocked.length == 1
-        ? formatLocationQuantity(context, stocked.single)
-        : context.t(
-            'stockCheck.availableAcrossWarehouses',
-            params: {'count': '${stocked.length}'},
-          );
+    final String availabilityText;
+    if (stocked.length > 1) {
+      availabilityText = context.t(
+        'stockCheck.availableAcrossWarehouses',
+        params: {'count': '${stocked.length}'},
+      );
+    } else if (stocked.length == 1 &&
+        stocked.single.availabilityLevel == StockAvailabilityLevel.available) {
+      // Business rule: the real figure only above the low-stock ceiling.
+      availabilityText = formatLocationQuantity(context, stocked.single);
+    } else {
+      // Low stock (quantity hidden) — the status label only.
+      availabilityText = stockLevelStyle(context, level).label;
+    }
 
     return Container(
       width: cardWidth,
@@ -914,7 +927,7 @@ class _SimilarFabricCard extends StatelessWidget {
                 child: Text(
                   availabilityText,
                   key: ValueKey('similar-fabric-quantity-$itemNo'),
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 15,
@@ -1236,11 +1249,7 @@ class _VariationBlock extends StatelessWidget {
     return Text(
       context.t(
         'home.stockExpectedBy',
-        params: {
-          'date': MaterialLocalizations.of(
-            context,
-          ).formatMediumDate(restockDate),
-        },
+        params: {'date': formatNumericDayMonth(restockDate)},
       ),
       key: const ValueKey('variation-restock-date'),
       style: const TextStyle(fontSize: 14, color: AppColors.stockBadgeOutText),

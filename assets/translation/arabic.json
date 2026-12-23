@@ -13,7 +13,7 @@
     "clear": "مسح",
     "selectDate": "اختر التاريخ",
     "errorGeneric": "حدث خطأ ما. يرجى المحاولة مرة أخرى.",
-    "contactSupportForInquiries": "يرجى التواصل مع الدعم للاستفسار",
+    "contactSupportForInquiries": "للمزيد من المعلومات، يرجى التواصل مع قسم الطلبات.",
     "available": "متوفر"
   },
   "language": {
@@ -44,7 +44,6 @@
     "noAvailabilityFound": "لم يتم العثور على توفر لـ \"{code}\".",
     "catalogueLookupError": "حدث خطأ ما. يرجى المحاولة مرة أخرى.",
     "checkAvailabilityUnavailable": "غير متاح مؤقتًا.",
-    "settingsComingSoon": "شاشة الإعدادات قريبًا",
     "scanFabricAvailability": "مسح رمز توفر القماش",
     "checkAvailability": "التحقق من التوفر",
     "enterCatalogueCode": "أدخل رمز الكتالوج",
@@ -60,8 +59,8 @@
     "catalogueGroupTotalInventory": "إجمالي المجموعة: {amount}",
     "catalogueSelectVariation": "اختر صنفًا فرعيًا",
     "checkVariationAction": "تحقق",
-    "stockOutOfStock": "نفد المخزون",
-    "stockExpectedBy": "مخزون متوقع بحلول {date}"
+    "stockOutOfStock": "غير متوفر حالياً",
+    "stockExpectedBy": "متوقع توفره بتاريخ: {date}"
   },
   "stockCheck": {
     "title": "التحقق من التوفر",
@@ -94,13 +93,17 @@
   "balanceCard": {
     "label": "الرصيد الحالي",
     "semanticsCurrent": "الرصيد الحالي {amount}",
-    "semanticsHint": "يفتح تفاصيل رصيد الحساب"
+    "semanticsHint": "يفتح تفاصيل رصيد الحساب",
+    "lastSavedNote": "آخر رصيد محفوظ — تعذّر التحديث"
   },
   "currentBalance": {
     "errorGeneric": "تعذّر تحميل البيانات الآن.",
     "errorTemporarilyUnavailable": "غير متاح مؤقتًا."
   },
   "accountBalance": {
+    "invoiceUnavailable": "لا يتوفر مستند فاتورة لهذه الحركة.",
+    "downloadCancelled": "تم إلغاء التنزيل.",
+    "downloadFailed": "تعذّر إنشاء ملف PDF للفاتورة. يرجى المحاولة مرة أخرى.",
     "unableToLoad": "تعذّر تحميل رصيد الحساب.",
     "exportFailed": "تعذّر إنشاء كشف الحساب. يرجى المحاولة مرة أخرى.",
     "fullHistoryUnavailable": "السجل الكامل للمعاملات غير متوفر بعد.",
@@ -176,6 +179,9 @@
     "quantityAtPrice": "{quantity} x {unitPrice}"
   },
   "orderDetail": {
+    "downloadPdf": "تنزيل PDF",
+    "downloadCancelled": "تم إلغاء التنزيل.",
+    "downloadFailed": "تعذّر إنشاء ملف PDF. يرجى المحاولة مرة أخرى.",
     "unableToLoad": "تعذّر تحميل تفاصيل الطلب.",
     "temporarilyUnavailable": "غير متاح مؤقتًا.",
     "orderNotFoundTitle": "الطلب غير موجود",
@@ -192,7 +198,12 @@
     "viewTimelineAction": "عرض الجدول الزمني للطلب",
     "invoiceHeader": "الفاتورة",
     "viewInvoiceAction": "عرض الفاتورة",
-    "customerLabel": "العميل"
+    "customerLabel": "العميل",
+    "zebraHeader": "تفاصيل طلب زيبرا",
+    "zebraStatusLabel": "الحالة",
+    "zebraSalespersonLabel": "مندوب المبيعات",
+    "zebraMemoLabel": "ملاحظة",
+    "zebraDimensions": "{width} × {length} م ({area} م²)"
   },
   "orderStatus": {
     "delivered": "تم التسليم",
@@ -221,8 +232,9 @@
     "unableToLoad": "تعذر تحميل الفواتير.",
     "unableToLoadMore": "تعذر تحميل المزيد من الفواتير.",
     "loadMore": "تحميل المزيد",
-    "linesCount": "{count} بنود",
-    "overdueScopeNote": "يتم عرض جميع الفواتير — حالة التأخر لكل فاتورة غير متوفرة من النظام بعد. إجمالي المتأخرات في الصفحة الرئيسية بيانات حية."
+    "downloadCancelled": "تم إلغاء التنزيل.",
+    "downloadFailed": "تعذّر إنشاء ملف PDF للفاتورة. يرجى المحاولة مرة أخرى.",
+    "linesCount": "{count} بنود"
   },
   "invoiceDetails": {
     "title": "تفاصيل الفاتورة",
@@ -326,7 +338,8 @@
     "directHotlineLabel": "الخط الساخن المباشر",
     "hoursFallback": "سيتم تأكيد ساعات الدعم لـ {region} قريبًا.",
     "hotlineFallback": "سيتم إضافة أرقام الخط الساخن لـ {region} قريبًا.",
-    "callNumber": "اتصال بـ {number}"
+    "callNumber": "اتصال بـ {number}",
+    "mapsUnavailable": "تعذّر فتح الخرائط. يرجى المحاولة مرة أخرى."
   },
   "supportAction": {
     "heading": "دعم مباشر من متخصص",
@@ -387,6 +400,11 @@
     "mainOfficeLabel": "المكتب الرئيسي",
     "callUsLabel": "اتصل بنا",
     "callNumber": "اتصل بالرقم {number}",
+    "chatOnWhatsAppNumber": "محادثة واتساب مع {number}",
+    "whatsAppAction": "واتساب",
+    "whatsappOpenFailed": "تعذّر فتح واتساب للرقم {number}. يرجى المحاولة لاحقًا.",
+    "openInMaps": "فتح {address} في الخرائط",
+    "mapsUnavailable": "تعذّر فتح الخرائط. يرجى المحاولة مرة أخرى.",
     "dialerUnavailable": "تعذّر فتح تطبيق الاتصال. يرجى المحاولة مرة أخرى.",
     "locationsLabel": "الفروع",
     "regionalContactsLabel": "جهات الاتصال الإقليمية",

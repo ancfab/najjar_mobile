@@ -714,7 +714,7 @@ class _ScanPreviewArea extends StatelessWidget {
           code: activeCode,
           message: restockDate == null
               ? notFoundMessage
-              : '$notFoundMessage\n${context.t('home.stockExpectedBy', params: {'date': MaterialLocalizations.of(context).formatMediumDate(restockDate)})}',
+              : '$notFoundMessage\n${context.t('home.stockExpectedBy', params: {'date': formatNumericDayMonth(restockDate)})}',
           primaryActionLabel: context.t('scanStock.scanAgainAction'),
           primaryActionKey: const ValueKey('scan-stock-scan-again-button'),
           onPrimaryAction: onScanAgain,
@@ -1058,9 +1058,7 @@ class _StockResultCard extends StatelessWidget {
                 context.t(
                   'home.stockExpectedBy',
                   params: {
-                    'date': MaterialLocalizations.of(
-                      context,
-                    ).formatMediumDate(result.expectedRestockDate!),
+                    'date': formatNumericDayMonth(result.expectedRestockDate!),
                   },
                 ),
                 textAlign: TextAlign.center,
@@ -1139,16 +1137,25 @@ class _LocationAvailabilityRow extends StatelessWidget {
     final locationLabel = hasLocationCode
         ? locationCode
         : context.t('scanStock.unknownLocationLabel');
-    final availableText = isLowStock
-        ? context.t('common.contactSupportForInquiries')
-        : context.t('common.available');
+    final isUnavailable = availability.isUnavailableInMeters;
+    final availableText = isUnavailable
+        ? context.t('home.stockOutOfStock')
+        : (isLowStock
+              ? context.t('common.contactSupportForInquiries')
+              : context.t('common.available'));
 
+    // Three meters bands, matching the Home card's pill: red below the
+    // unavailable floor, yellow through the low-stock band, green above it.
     final Color? backgroundColor = !isMeters
         ? null
-        : (isLowStock ? AppColors.warningYellow : AppColors.mint);
+        : (isUnavailable
+              ? AppColors.stockOutBg
+              : (isLowStock ? AppColors.warningYellow : AppColors.mint));
     final foregroundColor = !isMeters
         ? Colors.white60
-        : (isLowStock ? AppColors.darkAmber : AppColors.darkTeal);
+        : (isUnavailable
+              ? AppColors.stockOutText
+              : (isLowStock ? AppColors.darkAmber : AppColors.darkTeal));
     final quantityForegroundColor = !isMeters ? Colors.white : foregroundColor;
 
     final row = Row(

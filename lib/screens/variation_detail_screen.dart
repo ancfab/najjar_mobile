@@ -10,6 +10,7 @@ import '../services/phone_launcher.dart';
 import '../services/stock_lookup_service.dart';
 import '../services/whatsapp_launcher.dart';
 import '../theme/app_colors.dart';
+import '../utils/date_time_format.dart';
 import '../utils/responsive.dart';
 import '../widgets/custom_bottom_nav.dart';
 import '../widgets/stock_availability_widgets.dart';
@@ -360,9 +361,13 @@ class _VariationDetailScreenState extends State<VariationDetailScreen> {
         ? result.availabilityByLocation
         : const <StockLocationAvailability>[];
     final scannedAt = result is StockLookupSuccess ? result.scannedAt : null;
-    // A count of locations, not a quantity total.
+    // A count of locations that can sell (not out of stock / under the
+    // unavailable floor) — never a quantity total.
     final stockedLocations = locations
-        .where((location) => location.remainingQuantity > 0)
+        .where(
+          (location) =>
+              location.availabilityLevel != StockAvailabilityLevel.outOfStock,
+        )
         .length;
     final restockDate = _restockDate;
     final localizations = MaterialLocalizations.of(context);
@@ -439,9 +444,7 @@ class _VariationDetailScreenState extends State<VariationDetailScreen> {
                 Text(
                   context.t(
                     'home.stockExpectedBy',
-                    params: {
-                      'date': localizations.formatMediumDate(restockDate),
-                    },
+                    params: {'date': formatNumericDayMonth(restockDate)},
                   ),
                   key: const ValueKey('variation-detail-restock-date'),
                   style: TextStyle(fontSize: 13, color: style.foreground),
@@ -575,10 +578,12 @@ class _LocationRow extends StatelessWidget {
           const SizedBox(width: 10),
           Flexible(
             child: Text(
-              availability.availabilityLevel ==
-                      StockAvailabilityLevel.outOfStock
-                  ? style.label
-                  : formatLocationQuantity(context, availability),
+              // Business rule: the real figure only for an available
+              // location; low-stock and unavailable locations show their
+              // status label, never the quantity.
+              availability.availabilityLevel == StockAvailabilityLevel.available
+                  ? formatLocationQuantity(context, availability)
+                  : style.label,
               key: ValueKey(
                 'variation-detail-location-status-${style.keySuffix}',
               ),
