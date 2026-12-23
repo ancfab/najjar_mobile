@@ -26,6 +26,7 @@
   "nav": {
     "home": "Home",
     "orders": "Orders",
+    "stock": "Stock",
     "support": "Support",
     "profile": "Profile"
   },
@@ -61,6 +62,34 @@
     "checkVariationAction": "Check",
     "stockOutOfStock": "Out of stock",
     "stockExpectedBy": "Stock expected by {date}"
+  },
+  "stockCheck": {
+    "title": "Check availability",
+    "searchHint": "Search variation code, e.g. 200209...",
+    "searchAction": "Search",
+    "emptyTitle": "No variation checked yet",
+    "emptyMessage": "Enter a variation code above or select from your catalogue to check live stock availability.",
+    "scanQrRollTag": "Scan QR roll tag",
+    "callOrders": "Call orders",
+    "whatsapp": "WhatsApp",
+    "callUnavailable": "An orders phone number is not available for your region yet.",
+    "whatsappUnavailable": "WhatsApp is not available for your region yet.",
+    "variationLabel": "Variation",
+    "viewDetails": "View details",
+    "detailTitle": "Variation {code}",
+    "imageUnavailable": "No fabric image available yet.",
+    "availabilityTitle": "Availability",
+    "noLocations": "No location details available.",
+    "lastChecked": "Last checked {time}",
+    "specsTitle": "Fabric Specifications",
+    "specsEmpty": "Fabric specifications are not available yet.",
+    "similarFabricsTitle": "Similar fabrics in stock",
+    "similarFabricsEmpty": "No similar fabrics in stock to suggest.",
+    "unitMeters": "m",
+    "quantityAvailable": "{quantity} {unit} available",
+    "availableAcrossWarehouses": "Available across {count} warehouses",
+    "availableAcrossOneWarehouse": "Available in 1 warehouse",
+    "lastCheckedJustNow": "Last checked just now"
   },
   "balanceCard": {
     "label": "CURRENT BALANCE",

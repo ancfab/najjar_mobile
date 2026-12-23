@@ -26,7 +26,7 @@ import '../widgets/quick_history_card.dart';
 import 'account_transaction_details_screen.dart';
 import 'edit_profile_screen.dart';
 import 'orders_screen.dart';
-import 'support_screen.dart';
+import 'check_availability_screen.dart';
 
 /// Quick History load state, tracked independently of the rest of the
 /// screen's balance/credit/history data so a ledger failure never blanks
@@ -73,7 +73,7 @@ String _businessCentralOutcomeMessage(
 // section to return to.
 const int _navIndexHome = 0;
 const int _navIndexOrders = 1;
-const int _navIndexSupport = 2;
+const int _navIndexStock = 2;
 const int _navIndexProfile = 3;
 
 /// Account Balance screen: global balance hero card and Credit Utilization,
@@ -417,7 +417,7 @@ class _AccountBalanceScreenState extends State<AccountBalanceScreen> {
   }
 
   // Handles bottom tab bar taps. Home returns to the screen this was pushed
-  // from (matching the menu/back button); Orders/Support/Profile push their
+  // from (matching the menu/back button); Orders/Stock/Profile push their
   // screens the same way HomeScreen's bottom nav does.
   void _handleBottomNavTap(int tabIndex) {
     switch (tabIndex) {
@@ -429,10 +429,10 @@ class _AccountBalanceScreenState extends State<AccountBalanceScreen> {
           context,
         ).push(MaterialPageRoute(builder: (_) => const OrdersScreen()));
         break;
-      case _navIndexSupport:
-        Navigator.of(
-          context,
-        ).push(MaterialPageRoute(builder: (_) => const SupportScreen()));
+      case _navIndexStock:
+        Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const CheckAvailabilityScreen()),
+        );
         break;
       case _navIndexProfile:
         Navigator.of(

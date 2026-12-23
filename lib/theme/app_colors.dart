@@ -98,4 +98,55 @@ class AppColors {
 
   /// White foreground for text on [stockOutBg].
   static const Color stockOutText = Color(0xFFFFFFFF);
+
+  // --- Check Availability screen status badges (Stock tab) ---
+  //
+  // Soft tinted badge fills with a saturated foreground, matching the
+  // approved Check Availability / Variation detail design. Used only by
+  // the Stock tab's variation badges and per-location rows; the solid
+  // [stockAvailableBg]/[stockLowBg]/[stockOutBg] set above is left
+  // unchanged for its other users.
+
+  /// Pale green fill for the "Available" badge. Paired with
+  /// [stockBadgeAvailableText].
+  static const Color stockBadgeAvailableBg = Color(0xFFE7F6EC);
+
+  /// Green foreground for text/dots on [stockBadgeAvailableBg].
+  static const Color stockBadgeAvailableText = Color(0xFF1E7B3C);
+
+  /// Pale amber fill for the low-stock ("contact support") badge. Paired
+  /// with [stockBadgeLowText].
+  static const Color stockBadgeLowBg = Color(0xFFFFF3DC);
+
+  /// Amber foreground for text/dots on [stockBadgeLowBg].
+  static const Color stockBadgeLowText = Color(0xFFB26A00);
+
+  /// Pale red fill for the "Out of stock" badge. Paired with
+  /// [stockBadgeOutText].
+  static const Color stockBadgeOutBg = Color(0xFFFCE7E7);
+
+  /// Red foreground for text/dots on [stockBadgeOutBg].
+  static const Color stockBadgeOutText = Color(0xFFA11D1D);
+
+  /// Deep navy of the Stock tab header, headings and primary buttons
+  /// (approved Check Availability design).
+  static const Color stockNavy = Color(0xFF0F1F4B);
+
+  /// Search field fill inside the [stockNavy] header.
+  static const Color stockHeaderField = Color(0xFF233366);
+
+  /// Warm off-white background of the Stock tab's content sheet.
+  static const Color stockSheet = Color(0xFFF7F6F3);
+
+  /// Muted gray for secondary text on the Stock tab ("Variation",
+  /// "Catalogue … · …").
+  static const Color stockMutedText = Color(0xFF5F6472);
+
+  /// WhatsApp brand green for the Check Availability "WhatsApp" contact
+  /// button.
+  static const Color whatsappGreen = Color(0xFF25D366);
+
+  /// Muted gold used for the user's initials in the navy Check
+  /// Availability header.
+  static const Color headerGold = Color(0xFFD9A93F);
 }

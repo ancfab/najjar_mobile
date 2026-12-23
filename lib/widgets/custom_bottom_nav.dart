@@ -20,10 +20,13 @@ class CustomBottomNav extends StatelessWidget {
   final int currentIndex;
   final ValueChanged<int> onTap;
 
+  /// Tab order must match `kMainNavIndex*` in `main_bottom_nav.dart`.
+  /// Support is intentionally not a footer destination (moved out pending a
+  /// new entry point); Stock opens the Check Availability screen.
   static const List<_NavItemData> _items = [
-    _NavItemData(Icons.home_rounded, 'nav.home'),
-    _NavItemData(Icons.receipt_long_rounded, 'nav.orders'),
-    _NavItemData(Icons.help_outline_rounded, 'nav.support'),
+    _NavItemData(Icons.home_outlined, 'nav.home'),
+    _NavItemData(Icons.assignment_outlined, 'nav.orders'),
+    _NavItemData(Icons.search, 'nav.stock'),
     _NavItemData(Icons.person_outline_rounded, 'nav.profile'),
   ];
 
@@ -70,37 +73,31 @@ class CustomBottomNavItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      child: Center(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4),
-          child: Container(
-            constraints: const BoxConstraints(minWidth: 0),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            decoration: BoxDecoration(
-              color: selected ? AppColors.primaryNavy : Colors.transparent,
-              borderRadius: BorderRadius.circular(10),
-            ),
+    // Approved footer style: outlined icons with no filled background —
+    // the selected tab is shown only by a navy icon and a bolder navy
+    // label; every other tab is gray.
+    final color = selected ? AppColors.textNavy : AppColors.grayText;
+    return Semantics(
+      selected: selected,
+      button: true,
+      child: InkWell(
+        onTap: onTap,
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(
-                  icon,
-                  size: 20,
-                  color: selected
-                      ? const Color(0xFFD8D6F5)
-                      : AppColors.grayText,
-                ),
-                const SizedBox(height: 3),
+                Icon(icon, size: 24, color: color),
+                const SizedBox(height: 4),
                 Text(
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                    color: selected ? Colors.white : AppColors.grayText,
+                    fontSize: 12,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                    color: color,
                   ),
                 ),
               ],

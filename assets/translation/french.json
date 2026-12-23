@@ -26,6 +26,7 @@
   "nav": {
     "home": "Accueil",
     "orders": "Commandes",
+    "stock": "Stock",
     "support": "Assistance",
     "profile": "Profil"
   },
@@ -61,6 +62,34 @@
     "checkVariationAction": "Vérifier",
     "stockOutOfStock": "Rupture de stock",
     "stockExpectedBy": "Stock attendu d'ici le {date}"
+  },
+  "stockCheck": {
+    "title": "Vérifier la disponibilité",
+    "searchHint": "Rechercher un code variante, ex. 200209...",
+    "searchAction": "Rechercher",
+    "emptyTitle": "Aucune variante vérifiée",
+    "emptyMessage": "Saisissez un code variante ci-dessus ou choisissez dans votre catalogue pour vérifier le stock en temps réel.",
+    "scanQrRollTag": "Scanner le QR du rouleau",
+    "callOrders": "Appeler les commandes",
+    "whatsapp": "WhatsApp",
+    "callUnavailable": "Aucun numéro de commandes n'est encore disponible pour votre région.",
+    "whatsappUnavailable": "WhatsApp n'est pas encore disponible pour votre région.",
+    "variationLabel": "Variante",
+    "viewDetails": "Voir les détails",
+    "detailTitle": "Variante {code}",
+    "imageUnavailable": "Aucune image du tissu n'est encore disponible.",
+    "availabilityTitle": "Disponibilité",
+    "noLocations": "Aucun détail d'emplacement disponible.",
+    "lastChecked": "Dernière vérification {time}",
+    "specsTitle": "Caractéristiques du tissu",
+    "specsEmpty": "Les caractéristiques du tissu ne sont pas encore disponibles.",
+    "similarFabricsTitle": "Tissus similaires en stock",
+    "similarFabricsEmpty": "Aucun tissu similaire en stock à proposer.",
+    "unitMeters": "m",
+    "quantityAvailable": "{quantity} {unit} disponibles",
+    "availableAcrossWarehouses": "Disponible dans {count} entrepôts",
+    "availableAcrossOneWarehouse": "Disponible dans 1 entrepôt",
+    "lastCheckedJustNow": "Vérifié à l'instant"
   },
   "balanceCard": {
     "label": "SOLDE ACTUEL",

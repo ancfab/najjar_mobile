@@ -83,6 +83,60 @@ void main() {
     });
   });
 
+  group('StockLocationAvailability.availabilityLevel', () {
+    StockAvailabilityLevel levelFor(num quantity, String unit) =>
+        StockLocationAvailability(
+          locationCode: 'LOC',
+          remainingQuantity: quantity,
+          unitOfMeasureCode: unit,
+        ).availabilityLevel;
+
+    test('meters: <= 0 out, 0 < q <= 100 low, > 100 available', () {
+      expect(levelFor(-5, 'MT'), StockAvailabilityLevel.outOfStock);
+      expect(levelFor(0, 'MT'), StockAvailabilityLevel.outOfStock);
+      expect(levelFor(0.5, 'MT'), StockAvailabilityLevel.low);
+      expect(levelFor(99, 'MT'), StockAvailabilityLevel.low);
+      expect(levelFor(100, 'MT'), StockAvailabilityLevel.low);
+      expect(levelFor(100.01, 'MT'), StockAvailabilityLevel.available);
+      expect(levelFor(150, 'MT'), StockAvailabilityLevel.available);
+    });
+
+    test('non-meters units ignore the meters threshold', () {
+      expect(levelFor(15, 'YD'), StockAvailabilityLevel.available);
+      expect(levelFor(1, 'PCS'), StockAvailabilityLevel.available);
+      expect(levelFor(0, 'PCS'), StockAvailabilityLevel.outOfStock);
+    });
+
+    test('is per location — never affected by other locations', () {
+      final success = StockLookupSuccess(
+        'ITEM',
+        scannedAt: DateTime(2026),
+        availabilityByLocation: const [
+          StockLocationAvailability(
+            locationCode: 'A',
+            remainingQuantity: 60,
+            unitOfMeasureCode: 'MT',
+          ),
+          StockLocationAvailability(
+            locationCode: 'B',
+            remainingQuantity: 55,
+            unitOfMeasureCode: 'MT',
+          ),
+        ],
+      );
+      // Summed (115 m) the item is available, but each location alone is
+      // at/below the threshold.
+      expect(
+        success.combinedAvailabilityLevel,
+        StockAvailabilityLevel.available,
+      );
+      expect(
+        success.availabilityByLocation.map((e) => e.availabilityLevel),
+        everyElement(StockAvailabilityLevel.low),
+      );
+    });
+  });
+
   group('StockLocationAvailability', () {
     test('two instances with the same fields compare equal', () {
       const a = StockLocationAvailability(

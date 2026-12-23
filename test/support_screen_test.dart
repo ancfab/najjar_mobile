@@ -10,6 +10,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:anc_fabrics/data/support_regions_data.dart';
 import 'package:anc_fabrics/models/auth/auth_session.dart';
 import 'package:anc_fabrics/models/support_region.dart';
+import 'package:anc_fabrics/navigation/main_bottom_nav.dart';
+import 'package:anc_fabrics/screens/check_availability_screen.dart';
 import 'package:anc_fabrics/screens/contact_us_screen.dart';
 import 'package:anc_fabrics/screens/edit_profile_screen.dart';
 import 'package:anc_fabrics/screens/orders_screen.dart';
@@ -1329,26 +1331,32 @@ void main() {
   });
 
   group('Bottom navigation', () {
-    // SupportScreen's own app bar title is also the literal text "Support"
-    // (see 'support.title'), so a plain `find.text('Support')` is ambiguous
-    // here — this scopes the match to the footer's own tab label.
-    Finder supportNavTab() => find.descendant(
+    // Support is no longer a footer destination (Stock replaced it, pending
+    // a new entry point for this screen), so the footer shows the four
+    // main tabs with none selected.
+    Finder stockNavTab() => find.descendant(
       of: find.byType(CustomBottomNav),
-      matching: find.text('Support'),
+      matching: find.text('Stock'),
     );
 
-    testWidgets('Shows the Home, Orders, Support, and Profile tabs', (
-      tester,
-    ) async {
+    testWidgets('Shows the Home, Orders, Stock, and Profile tabs — no Support '
+        'tab', (tester) async {
       await pumpSupport(tester);
 
       expect(find.text('Home'), findsOneWidget);
       expect(find.text('Orders'), findsOneWidget);
-      expect(supportNavTab(), findsOneWidget);
+      expect(stockNavTab(), findsOneWidget);
       expect(find.text('Profile'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(CustomBottomNav),
+          matching: find.text('Support'),
+        ),
+        findsNothing,
+      );
     });
 
-    testWidgets('Reuses CustomBottomNav with Support selected', (tester) async {
+    testWidgets('Reuses CustomBottomNav with no tab selected', (tester) async {
       await pumpSupport(tester);
 
       expect(find.byType(CustomBottomNav), findsOneWidget);
@@ -1357,22 +1365,25 @@ void main() {
       final bottomNav = tester.widget<CustomBottomNav>(
         find.byType(CustomBottomNav),
       );
-      expect(bottomNav.currentIndex, 2);
+      expect(bottomNav.currentIndex, kMainNavIndexNone);
+      for (final item in tester.widgetList<CustomBottomNavItem>(
+        find.byType(CustomBottomNavItem),
+      )) {
+        expect(item.selected, isFalse);
+      }
     });
 
-    testWidgets(
-      'Selecting the already-selected Support tab does not push a new '
-      'route',
-      (tester) async {
-        await pumpSupport(tester);
+    testWidgets('Selecting Stock pushes the Check Availability screen', (
+      tester,
+    ) async {
+      await pumpSupport(tester);
 
-        await tester.tap(supportNavTab());
-        await tester.pumpAndSettle();
+      await tester.tap(stockNavTab());
+      await tester.pumpAndSettle();
 
-        expect(find.byType(SupportScreen), findsOneWidget);
-        expect(tester.takeException(), isNull);
-      },
-    );
+      expect(find.byType(CheckAvailabilityScreen), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
 
     testWidgets(
       'Selecting Home is safe when there is no screen to pop back to',
@@ -1411,12 +1422,13 @@ void main() {
 
         await tester.tap(find.text('Orders'));
         await tester.pumpAndSettle();
-        await tester.tap(supportNavTab());
+        await tester.tap(stockNavTab());
         await tester.pumpAndSettle();
         await tester.tap(find.text('Orders'));
         await tester.pumpAndSettle();
 
         expect(find.byType(OrdersScreen), findsOneWidget);
+        expect(find.byType(CheckAvailabilityScreen), findsNothing);
         expect(find.byType(SupportScreen), findsNothing);
         expect(tester.takeException(), isNull);
       },

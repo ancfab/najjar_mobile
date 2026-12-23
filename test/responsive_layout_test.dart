@@ -898,7 +898,7 @@ void main() {
         await pumpBottomNav(tester);
         expect(find.text('Home'), findsOneWidget);
         expect(find.text('Orders'), findsOneWidget);
-        expect(find.text('Support'), findsOneWidget);
+        expect(find.text('Stock'), findsOneWidget);
         expect(find.text('Profile'), findsOneWidget);
         expect(tester.takeException(), isNull);
       });

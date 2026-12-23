@@ -27,7 +27,7 @@ import '../widgets/custom_bottom_nav.dart';
 import 'change_password_screen.dart';
 import 'login_screen.dart';
 import 'orders_screen.dart';
-import 'support_screen.dart';
+import 'check_availability_screen.dart';
 
 /// Result of the "Use Photo" / "Choose Again" / "Cancel" preview step shown
 /// after cropping.
@@ -37,7 +37,7 @@ enum _AvatarPreviewAction { usePhoto, chooseAgain, cancel }
 // Profile tab's destination, so Profile is kept as the selected tab.
 const int _navIndexHome = 0;
 const int _navIndexOrders = 1;
-const int _navIndexSupport = 2;
+const int _navIndexStock = 2;
 const int _navIndexProfile = 3;
 
 /// Edit Profile screen: avatar with a camera/edit overlay, the account's
@@ -1036,7 +1036,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   }
 
   // Handles bottom tab bar taps. Home returns to the screen this was
-  // pushed from; Orders/Support push their screens the same way the rest
+  // pushed from; Orders/Stock push their screens the same way the rest
   // of the app's bottom nav does. Profile is a no-op: this screen already
   // is the Profile tab's destination, so selecting it again must not push
   // a duplicate instance.
@@ -1050,10 +1050,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           context,
         ).push(MaterialPageRoute(builder: (_) => const OrdersScreen()));
         break;
-      case _navIndexSupport:
-        Navigator.of(
-          context,
-        ).push(MaterialPageRoute(builder: (_) => const SupportScreen()));
+      case _navIndexStock:
+        Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const CheckAvailabilityScreen()),
+        );
         break;
       case _navIndexProfile:
         break;

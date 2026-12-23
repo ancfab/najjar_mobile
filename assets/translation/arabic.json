@@ -26,6 +26,7 @@
   "nav": {
     "home": "الرئيسية",
     "orders": "الطلبات",
+    "stock": "المخزون",
     "support": "الدعم",
     "profile": "الملف الشخصي"
   },
@@ -61,6 +62,34 @@
     "checkVariationAction": "تحقق",
     "stockOutOfStock": "نفد المخزون",
     "stockExpectedBy": "مخزون متوقع بحلول {date}"
+  },
+  "stockCheck": {
+    "title": "التحقق من التوفر",
+    "searchHint": "ابحث برمز التشكيلة، مثال: 200209...",
+    "searchAction": "بحث",
+    "emptyTitle": "لم يتم التحقق من أي تشكيلة بعد",
+    "emptyMessage": "أدخل رمز التشكيلة أعلاه أو اختر من الكتالوج الخاص بك للتحقق من توفر المخزون مباشرةً.",
+    "scanQrRollTag": "مسح رمز QR لملصق اللفة",
+    "callOrders": "اتصل بقسم الطلبات",
+    "whatsapp": "واتساب",
+    "callUnavailable": "رقم هاتف الطلبات غير متوفر لمنطقتك بعد.",
+    "whatsappUnavailable": "واتساب غير متوفر لمنطقتك بعد.",
+    "variationLabel": "التشكيلة",
+    "viewDetails": "عرض التفاصيل",
+    "detailTitle": "التشكيلة {code}",
+    "imageUnavailable": "لا تتوفر صورة للقماش بعد.",
+    "availabilityTitle": "التوفر",
+    "noLocations": "لا تتوفر تفاصيل المواقع.",
+    "lastChecked": "آخر تحقق {time}",
+    "specsTitle": "مواصفات القماش",
+    "specsEmpty": "مواصفات القماش غير متوفرة بعد.",
+    "similarFabricsTitle": "أقمشة مشابهة متوفرة",
+    "similarFabricsEmpty": "لا توجد أقمشة مشابهة متوفرة لاقتراحها.",
+    "unitMeters": "م",
+    "quantityAvailable": "{quantity} {unit} متوفر",
+    "availableAcrossWarehouses": "متوفر في {count} مستودعات",
+    "availableAcrossOneWarehouse": "متوفر في مستودع واحد",
+    "lastCheckedJustNow": "آخر تحقق الآن"
   },
   "balanceCard": {
     "label": "الرصيد الحالي",

@@ -262,14 +262,11 @@ class _SupportScreenState extends State<SupportScreen> {
   }
 
   // Handles the shared bottom tab bar's taps — see main_bottom_nav.dart.
-  // This screen is itself the Support tab's destination, so Support is
-  // kept as the selected tab.
+  // Support is no longer a footer destination (replaced by Stock, pending a
+  // new entry point for this screen), so no tab is shown as selected and
+  // every tab tap navigates.
   void _handleBottomNavTap(int tabIndex) {
-    handleMainBottomNavTap(
-      context,
-      tabIndex,
-      ownTabIndex: kMainNavIndexSupport,
-    );
+    handleMainBottomNavTap(context, tabIndex, ownTabIndex: kMainNavIndexNone);
   }
 
   void _onEmailSupport() {
@@ -392,7 +389,7 @@ class _SupportScreenState extends State<SupportScreen> {
               ),
             ),
             CustomBottomNav(
-              currentIndex: kMainNavIndexSupport,
+              currentIndex: kMainNavIndexNone,
               onTap: _handleBottomNavTap,
             ),
           ],

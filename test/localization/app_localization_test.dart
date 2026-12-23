@@ -306,7 +306,7 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.text('الرئيسية'), findsOneWidget);
       expect(find.text('الطلبات'), findsOneWidget);
-      expect(find.text('الدعم'), findsOneWidget);
+      expect(find.text('المخزون'), findsOneWidget);
       expect(find.text('الملف الشخصي'), findsOneWidget);
     });
 

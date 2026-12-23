@@ -19,7 +19,7 @@ import 'package:anc_fabrics/screens/change_password_screen.dart';
 import 'package:anc_fabrics/screens/edit_profile_screen.dart';
 import 'package:anc_fabrics/screens/login_screen.dart';
 import 'package:anc_fabrics/screens/orders_screen.dart';
-import 'package:anc_fabrics/screens/support_screen.dart';
+import 'package:anc_fabrics/screens/check_availability_screen.dart';
 import 'package:anc_fabrics/models/local_customer_profile.dart';
 import 'package:anc_fabrics/services/anc_api_client.dart';
 import 'package:anc_fabrics/services/auth_service.dart';
@@ -2405,7 +2405,7 @@ void main() {
       expect(bottomNav.currentIndex, 3);
     });
 
-    testWidgets('Selecting Orders and Support pushes each screen', (
+    testWidgets('Selecting Orders and Stock pushes each screen', (
       tester,
     ) async {
       await pumpEditProfile(tester);
@@ -2416,10 +2416,11 @@ void main() {
       await tester.pageBack();
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Support'));
+      await tester.tap(find.text('Stock'));
       await tester.pumpAndSettle();
-      expect(find.byType(SupportScreen), findsOneWidget);
-      await tester.pageBack();
+      expect(find.byType(CheckAvailabilityScreen), findsOneWidget);
+      // The Stock tab root has no back arrow; use the system back button.
+      await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
     });
 

@@ -15,7 +15,7 @@ import 'package:anc_fabrics/models/business_central/sales_order_line.dart';
 import 'package:anc_fabrics/screens/edit_profile_screen.dart';
 import 'package:anc_fabrics/screens/order_detail_screen.dart';
 import 'package:anc_fabrics/screens/orders_screen.dart';
-import 'package:anc_fabrics/screens/support_screen.dart';
+import 'package:anc_fabrics/screens/check_availability_screen.dart';
 import 'package:anc_fabrics/services/business_central_error_mapper.dart';
 import 'package:anc_fabrics/services/demo_sales_order_lines_data_source.dart';
 import 'package:anc_fabrics/services/sales_order_lines_data_source.dart';
@@ -816,14 +816,14 @@ void main() {
   });
 
   group('Bottom navigation', () {
-    testWidgets('Shows the Home, Orders, Support, and Profile tabs', (
+    testWidgets('Shows the Home, Orders, Stock, and Profile tabs', (
       tester,
     ) async {
       await _pumpOrdersScreen(tester);
 
       expect(find.text('Home'), findsOneWidget);
       expect(find.text('Orders'), findsOneWidget);
-      expect(find.text('Support'), findsOneWidget);
+      expect(find.text('Stock'), findsOneWidget);
       expect(find.text('Profile'), findsOneWidget);
     });
 
@@ -865,15 +865,16 @@ void main() {
       },
     );
 
-    testWidgets('Selecting Support and Profile pushes each screen', (
+    testWidgets('Selecting Stock and Profile pushes each screen', (
       tester,
     ) async {
       await _pumpOrdersScreen(tester);
 
-      await tester.tap(find.text('Support'));
+      await tester.tap(find.text('Stock'));
       await tester.pumpAndSettle();
-      expect(find.byType(SupportScreen), findsOneWidget);
-      await tester.pageBack();
+      expect(find.byType(CheckAvailabilityScreen), findsOneWidget);
+      // The Stock tab root has no back arrow; use the system back button.
+      await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('Profile'));
@@ -887,14 +888,14 @@ void main() {
       (tester) async {
         await _pumpOrdersScreen(tester);
 
-        await tester.tap(find.text('Support'));
+        await tester.tap(find.text('Stock'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Orders'));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Support'));
+        await tester.tap(find.text('Stock'));
         await tester.pumpAndSettle();
 
-        expect(find.byType(SupportScreen), findsOneWidget);
+        expect(find.byType(CheckAvailabilityScreen), findsOneWidget);
         expect(find.byType(OrdersScreen), findsNothing);
         expect(tester.takeException(), isNull);
       },

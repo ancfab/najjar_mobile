@@ -4,18 +4,14 @@ import 'package:flutter/material.dart';
 
 import '../config/demo_config.dart';
 import '../localization/translations.dart';
-import '../models/business_central/business_central_item_search_group.dart';
 import '../models/home_dashboard_data.dart';
-import '../services/api_stock_lookup_service.dart';
 import '../services/auth_service.dart';
 import '../services/business_central_error_mapper.dart';
 import '../services/current_balance_data_source.dart';
 import '../services/current_balance_service.dart';
 import '../services/demo_current_balance_data_source.dart';
 import '../services/home_dashboard_service.dart';
-import '../services/item_catalogue_search_service.dart';
 import '../services/last_payment_data_source.dart';
-import '../services/stock_lookup_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_shadows.dart';
@@ -23,7 +19,6 @@ import '../theme/app_spacing.dart';
 import '../utils/currency.dart';
 import '../utils/date_time_format.dart';
 import '../utils/responsive.dart';
-import '../widgets/availability_search_card.dart';
 import '../widgets/balance_card.dart';
 import '../widgets/custom_bottom_nav.dart';
 import '../widgets/home_header.dart';
@@ -35,46 +30,14 @@ import 'edit_profile_screen.dart';
 import 'invoices_screen.dart';
 import 'orders_screen.dart';
 import 'scan_stock_screen.dart';
-import 'support_screen.dart';
+import 'check_availability_screen.dart';
 
 // Bottom tab bar indexes, kept in one place so they stay in sync with the
 // tab order rendered by CustomBottomNav.
 const int _navIndexHome = 0;
 const int _navIndexOrders = 1;
-const int _navIndexSupport = 2;
+const int _navIndexStock = 2;
 const int _navIndexProfile = 3;
-
-/// UI state for the Check Availability catalogue lookup card, derived from
-/// the [StockLookupResult] the shared [StockLookupService] returns — see
-/// `_HomeScreenState._stageFor`. Mirrors `ScanStockScreen`'s `_LookupStage`
-/// convention, folding the categories that show identical generic
-/// error+retry copy on this compact card ([StockLookupUnexpectedFailure],
-/// [StockLookupMappingNotConfigured]) into [retryableFailure].
-enum _CheckAvailabilityUiState {
-  idle,
-  loading,
-  invalidInput,
-  success,
-  notFound,
-  retryableFailure,
-  temporarilyUnavailable,
-}
-
-/// UI state for the Check Availability *catalogue search* step, derived
-/// from the [ItemCatalogueSearchResult] `ItemCatalogueSearchService`
-/// returns — this is the step ahead of [_CheckAvailabilityUiState], which
-/// now only covers the final stock lookup once a variation is selected. See
-/// `_HomeScreenState.searchFabricAvailabilityByCatalogueCode`.
-enum _CatalogueSearchUiState {
-  idle,
-  loading,
-  invalidInput,
-  noResults,
-  error,
-  temporarilyUnavailable,
-  exactMatch,
-  suggestions,
-}
 
 /// UI state for the Last Payment row, tracked independently of the rest of
 /// the dashboard (balance/orders/invoices) so a customer-details failure
@@ -115,8 +78,6 @@ class HomeScreen extends StatefulWidget {
     this.dashboardService,
     this.lastPaymentSource,
     this.currentBalanceSource,
-    this.checkAvailabilityService,
-    this.catalogueSearchService,
     this.authService,
   });
 
@@ -124,7 +85,7 @@ class HomeScreen extends StatefulWidget {
   /// State) to [ApiHomeDashboardService] — the live Business Central
   /// customer-details endpoint; overridable so tests can inject a fake
   /// instead of a real network call. The owned production default is
-  /// closed on [State.dispose], mirroring [checkAvailabilityService]'s
+  /// closed on [State.dispose], mirroring [authService]'s
   /// exact ownership-disposal pattern.
   final HomeDashboardService? dashboardService;
 
@@ -145,31 +106,11 @@ class HomeScreen extends StatefulWidget {
   /// exercising real HTTP/secure storage.
   final CurrentBalanceDataSource? currentBalanceSource;
 
-  /// Check Availability card's stock-lookup seam — the same shared
-  /// [StockLookupService] contract `ScanStockScreen` depends on for its
-  /// camera/barcode and manual-entry lookups. Left `null` here (rather than
-  /// defaulted in this constructor) and resolved lazily in
-  /// [_HomeScreenState.initState] instead, mirroring
-  /// `ScanStockScreen.stockLookupService`'s exact ownership-disposal
-  /// pattern: the production default, [ApiStockLookupService], owns a real
-  /// `AncApiClient`/`SecureAuthSessionStore` that must be closed on
-  /// [State.dispose]. Overridable so tests can inject a fake instead of
-  /// making a real network call.
-  final StockLookupService? checkAvailabilityService;
-
-  /// Check Availability card's catalogue-search seam, called first once the
-  /// user searches — resolves to an exact `commonItemNo` match or a set of
-  /// catalogue suggestions before any variation is looked up via
-  /// [checkAvailabilityService]. Left `null` here and resolved lazily in
-  /// [_HomeScreenState.initState], mirroring [checkAvailabilityService]'s
-  /// exact ownership-disposal pattern.
-  final ItemCatalogueSearchService? catalogueSearchService;
-
   /// Authenticated-username display seam — used only to read the current
   /// session for [HomeHeader]'s display, never to decide authentication
   /// (see [AuthService.currentSession]'s doc comment). Left `null` here and
   /// resolved lazily in [_HomeScreenState.initState], mirroring
-  /// [checkAvailabilityService]'s exact ownership-disposal pattern.
+  /// [dashboardService]'s exact ownership-disposal pattern.
   final AuthService? authService;
 
   @override
@@ -186,9 +127,6 @@ class _HomeScreenState extends State<HomeScreen> {
   /// this screen ever closes.
   ApiHomeDashboardService? _ownedDashboardService;
 
-  final TextEditingController _catalogueCodeController =
-      TextEditingController();
-
   /// Last Payment data seam actually used by [_loadLastPayment] — resolved
   /// in [initState], mirroring [HomeScreen.dashboardService]'s exact
   /// ownership-disposal pattern.
@@ -202,31 +140,8 @@ class _HomeScreenState extends State<HomeScreen> {
   late final CurrentBalanceDataSource _currentBalanceSource =
       widget.currentBalanceSource ?? resolveDefaultCurrentBalanceDataSource();
 
-  /// Check Availability's stock-lookup seam actually used by
-  /// [searchFabricAvailabilityByCatalogueCode] — resolved in [initState],
-  /// not here; see [HomeScreen.checkAvailabilityService]'s doc comment for
-  /// why.
-  late final StockLookupService _checkAvailabilityService;
-
-  /// Set only when this State created its own [ApiStockLookupService] (no
-  /// [HomeScreen.checkAvailabilityService] was injected) — the only
-  /// instance this screen ever closes; a caller-injected [StockLookupService]
-  /// is left alone since this screen doesn't own it.
-  ApiStockLookupService? _ownedCheckAvailabilityService;
-
-  /// Check Availability's catalogue-search seam actually used by
-  /// [searchFabricAvailabilityByCatalogueCode] — resolved in [initState],
-  /// mirroring [_checkAvailabilityService]'s exact pattern; see
-  /// [HomeScreen.catalogueSearchService]'s doc comment for why.
-  late final ItemCatalogueSearchService _catalogueSearchService;
-
-  /// Set only when this State created its own [ApiItemCatalogueSearchService]
-  /// (no [HomeScreen.catalogueSearchService] was injected) — the only
-  /// instance this screen ever closes.
-  ApiItemCatalogueSearchService? _ownedCatalogueSearchService;
-
   /// Authenticated-username display seam actually used by [_loadUsername] —
-  /// resolved in [initState], mirroring [_checkAvailabilityService]'s exact
+  /// resolved in [initState], mirroring [_dashboardService]'s exact
   /// pattern; see [HomeScreen.authService]'s doc comment for why.
   late final AuthService _authService;
 
@@ -285,75 +200,6 @@ class _HomeScreenState extends State<HomeScreen> {
   /// superseded and discard its result instead of corrupting fresher state.
   int _lastPaymentRequestId = 0;
 
-  // Check Availability card state. Two steps: catalogue search (this
-  // screen's own ItemCatalogueSearchService) resolves the entered code to an
-  // exact commonItemNo group or a set of suggested groups; picking a
-  // variation from that group then runs the existing exact-itemNo stock
-  // lookup below via the shared StockLookupService — unchanged from before
-  // this feature, and identical to ScanStockScreen's lookup contract.
-  _CatalogueSearchUiState _catalogueSearchState = _CatalogueSearchUiState.idle;
-
-  /// The raw (untrimmed) search text the most recent catalogue search was
-  /// performed for — used only to render "{code}" in no-match copy.
-  String _catalogueSearchQuery = '';
-
-  /// The groups behind the current [_catalogueSearchState]: the single
-  /// exact match (as a one-element list) when
-  /// [_CatalogueSearchUiState.exactMatch], or every suggested group when
-  /// [_CatalogueSearchUiState.suggestions]. Empty otherwise.
-  List<BusinessCentralItemSearchGroup> _catalogueGroups = const [];
-
-  /// The catalogue group whose variations are currently shown — set
-  /// automatically on an exact match, or when the user taps a suggestion.
-  /// `null` means no group's variations are shown yet (idle, loading, an
-  /// error/no-results state, or unresolved suggestions).
-  BusinessCentralItemSearchGroup? _selectedCatalogueGroup;
-
-  /// True while a catalogue search is in flight — guards against a second
-  /// search starting concurrently (e.g. a rapid double-tap of the search
-  /// button).
-  bool _isCatalogueSearching = false;
-
-  /// Bumped at the start of every [searchFabricAvailabilityByCatalogueCode]
-  /// call, so a catalogue search that resolves after a newer one has
-  /// already started (or after dispose) can recognize itself as stale and
-  /// discard its result instead of corrupting fresher state.
-  int _catalogueSearchGeneration = 0;
-
-  /// Per-variation inline availability lookup state, keyed by the variation's
-  /// exact `itemNo`. An entry exists only after the user taps that row's
-  /// "Check" button; every entry is looked up and displayed independently on
-  /// its own row (no shared bottom-of-card result). Cleared wholesale
-  /// whenever a new catalogue search runs or a different group is selected.
-  final Map<String, _VariationAvailability> _variationAvailability = {};
-
-  /// `itemNo`s with an inline lookup currently in flight — a per-row
-  /// re-entrancy guard (a rapid double-tap of the same row's "Check"
-  /// button). Independent per variation, so checking one row never cancels
-  /// or blocks another.
-  final Set<String> _variationLookupsInFlight = {};
-
-  /// Bumped whenever a new catalogue search runs or a different group is
-  /// selected — the "epoch" every in-flight [_checkVariation] captures, so a
-  /// slow inventory response that lands after the user has moved on is
-  /// discarded instead of corrupting fresher state. Not bumped per row:
-  /// concurrent per-variation lookups within the same group share an epoch.
-  int _checkAvailabilityGeneration = 0;
-
-  /// Debounce timer for the as-you-type catalogue suggestions under the
-  /// search field.
-  Timer? _suggestDebounce;
-
-  /// Current as-you-type suggestions shown under the search field. Best
-  /// effort: a failed or superseded suggestion fetch leaves this unchanged
-  /// (or empty) and never shows an error — the explicit Search button still
-  /// surfaces real catalogue-search errors.
-  List<AvailabilitySuggestion> _catalogueSuggestions = const [];
-
-  /// Bumped on every debounced suggestion fetch so a slow one can't
-  /// overwrite fresher suggestions.
-  int _suggestGeneration = 0;
-
   @override
   void initState() {
     super.initState();
@@ -376,22 +222,6 @@ class _HomeScreenState extends State<HomeScreen> {
     loadHomeDashboardData();
     _loadCurrentBalance();
     _loadLastPayment();
-    final injectedCheckAvailabilityService = widget.checkAvailabilityService;
-    if (injectedCheckAvailabilityService != null) {
-      _checkAvailabilityService = injectedCheckAvailabilityService;
-    } else {
-      final owned = ApiStockLookupService();
-      _ownedCheckAvailabilityService = owned;
-      _checkAvailabilityService = owned;
-    }
-    final injectedCatalogueSearchService = widget.catalogueSearchService;
-    if (injectedCatalogueSearchService != null) {
-      _catalogueSearchService = injectedCatalogueSearchService;
-    } else {
-      final owned = ApiItemCatalogueSearchService();
-      _ownedCatalogueSearchService = owned;
-      _catalogueSearchService = owned;
-    }
     final injectedAuthService = widget.authService;
     if (injectedAuthService != null) {
       _authService = injectedAuthService;
@@ -400,25 +230,11 @@ class _HomeScreenState extends State<HomeScreen> {
       _ownedAuthService = owned;
       _authService = owned;
     }
-    _catalogueCodeController.addListener(_onCatalogueCodeChanged);
     _loadUsername();
   }
 
   @override
   void dispose() {
-    _suggestDebounce?.cancel();
-    _catalogueCodeController.removeListener(_onCatalogueCodeChanged);
-    _catalogueCodeController.dispose();
-    // Bumping every generation here means an in-flight catalogue search,
-    // suggestion fetch, or inline stock lookup's continuation recognizes
-    // itself as stale (see [searchFabricAvailabilityByCatalogueCode]/
-    // [_fetchCatalogueSuggestions]/[_checkVariation]) and never calls
-    // setState after dispose.
-    _catalogueSearchGeneration++;
-    _checkAvailabilityGeneration++;
-    _suggestGeneration++;
-    _ownedCheckAvailabilityService?.close();
-    _ownedCatalogueSearchService?.close();
     _ownedAuthService?.close();
     _ownedDashboardService?.close();
     _ownedLastPaymentSource?.close();
@@ -625,325 +441,6 @@ class _HomeScreenState extends State<HomeScreen> {
     return formatCurrencyOrUnknown(entry.amount.abs(), currencyCode: null);
   }
 
-  /// Validates that the catalogue code input is not empty (after trimming
-  /// surrounding whitespace) — rejected locally, before any API call.
-  bool validateCatalogueCodeInput(String input) {
-    return input.trim().isNotEmpty;
-  }
-
-  /// Looks up fabric availability from the Home screen using the entered
-  /// catalogue code — the single entry point both the search button and
-  /// keyboard submission call (see `AvailabilitySearchCard.onSubmitted`).
-  ///
-  /// Unlike before this feature, the entered text is no longer treated as
-  /// an exact `itemNo`: it is first resolved to a catalogue group via
-  /// [_catalogueSearchService] (`GET /items?search=...`). An exact
-  /// `commonItemNo` match shows that group's variations directly; anything
-  /// else shows every returned group as a suggestion. Only when the user
-  /// taps a variation row's inline "Check" button does [_checkVariation]
-  /// call the existing, unchanged [StockLookupService] exact-`itemNo`
-  /// lookup — see that method.
-  ///
-  /// Starting a new search always clears every per-variation result left
-  /// over from a previous one, and bumps both [_catalogueSearchGeneration]
-  /// and [_checkAvailabilityGeneration] so a slow in-flight request from the
-  /// previous query can never land after this one starts.
-  Future<void> searchFabricAvailabilityByCatalogueCode() async {
-    final rawInput = _catalogueCodeController.text;
-    final trimmedCode = rawInput.trim();
-
-    if (trimmedCode.isEmpty) {
-      _catalogueSearchGeneration++;
-      _checkAvailabilityGeneration++;
-      _suggestDebounce?.cancel();
-      setState(() {
-        _catalogueSearchState = _CatalogueSearchUiState.invalidInput;
-        _catalogueGroups = const [];
-        _selectedCatalogueGroup = null;
-        _variationAvailability.clear();
-        _catalogueSuggestions = const [];
-      });
-      return;
-    }
-
-    // Duplicate-submission guard: ignored while a search is already in
-    // flight, whether triggered again by the button or the keyboard.
-    if (_isCatalogueSearching) return;
-    _isCatalogueSearching = true;
-    // Supersede any in-flight per-variation lookup from a previous query
-    // too — its continuation (see [_checkVariation]) recognizes the bumped
-    // epoch and never overwrites this fresh search's state.
-    _checkAvailabilityGeneration++;
-    _suggestDebounce?.cancel();
-    final requestId = ++_catalogueSearchGeneration;
-
-    setState(() {
-      _catalogueSearchState = _CatalogueSearchUiState.loading;
-      _catalogueGroups = const [];
-      _selectedCatalogueGroup = null;
-      _variationAvailability.clear();
-      _catalogueSuggestions = const [];
-    });
-
-    ItemCatalogueSearchResult result;
-    try {
-      result = await _catalogueSearchService.search(trimmedCode);
-    } catch (error) {
-      // A truly unexpected exception (an implementation bug) must not crash
-      // the screen; treat it like any other unexpected failure.
-      debugPrint('Catalogue search threw unexpectedly: $error');
-      result = ItemCatalogueRetryableFailure(trimmedCode);
-    }
-
-    _isCatalogueSearching = false;
-    // Discards a response that arrived after a newer search started (or
-    // after dispose bumped the generation) rather than overwriting fresher
-    // state with stale data.
-    if (!mounted || requestId != _catalogueSearchGeneration) return;
-
-    if (result is ItemCatalogueSessionExpired) {
-      // A real adapter hands off to the session coordinator (which
-      // navigates to Login) before ever returning this — matching
-      // SessionExpiredException elsewhere in the app, there is nothing
-      // controlled to show here.
-      setState(() {
-        _catalogueSearchState = _CatalogueSearchUiState.idle;
-        _catalogueGroups = const [];
-      });
-      return;
-    }
-
-    setState(() {
-      _catalogueSearchQuery = result.rawQuery;
-      switch (result) {
-        case ItemCatalogueExactMatch(:final group):
-          _catalogueSearchState = _CatalogueSearchUiState.exactMatch;
-          _catalogueGroups = [group];
-          _selectedCatalogueGroup = group;
-        case ItemCatalogueSuggestions(:final groups):
-          _catalogueSearchState = _CatalogueSearchUiState.suggestions;
-          _catalogueGroups = groups;
-        case ItemCatalogueNoResults():
-          _catalogueSearchState = _CatalogueSearchUiState.noResults;
-          _catalogueGroups = const [];
-        case ItemCatalogueInvalidQuery():
-          _catalogueSearchState = _CatalogueSearchUiState.invalidInput;
-          _catalogueGroups = const [];
-        case ItemCatalogueRetryableFailure():
-          _catalogueSearchState = _CatalogueSearchUiState.error;
-          _catalogueGroups = const [];
-        case ItemCatalogueTemporarilyUnavailable():
-          _catalogueSearchState =
-              _CatalogueSearchUiState.temporarilyUnavailable;
-          _catalogueGroups = const [];
-        case ItemCatalogueSessionExpired():
-          break; // unreachable — handled above
-      }
-    });
-  }
-
-  /// Error text shown below the helper text for the catalogue-search
-  /// invalid-input/error/unavailable states — `null` for every other state,
-  /// per `AvailabilitySearchCard`'s errorText/resultText mutual-exclusivity.
-  String? _catalogueSearchErrorText() {
-    return switch (_catalogueSearchState) {
-      _CatalogueSearchUiState.invalidInput => context.t(
-        'home.enterCatalogueCodeValidation',
-      ),
-      _CatalogueSearchUiState.error => context.t('home.catalogueSearchError'),
-      _CatalogueSearchUiState.temporarilyUnavailable => context.t(
-        'home.catalogueSearchUnavailable',
-      ),
-      _ => null,
-    };
-  }
-
-  /// Result text shown below the helper text for the catalogue no-results
-  /// state — `null` for every other state.
-  String? _catalogueSearchResultText() {
-    if (_catalogueSearchState != _CatalogueSearchUiState.noResults) {
-      return null;
-    }
-    return context.t(
-      'home.catalogueNoMatchFound',
-      params: {'code': _catalogueSearchQuery},
-    );
-  }
-
-  /// Selects a suggested catalogue group (the user tapped it from the
-  /// [_CatalogueSearchUiState.suggestions] list), showing its variations.
-  /// Clears any previously selected variation/availability result — never
-  /// leaves a stale one visible under the newly selected group.
-  void _selectCatalogueGroup(BusinessCentralItemSearchGroup group) {
-    _checkAvailabilityGeneration++;
-    setState(() {
-      _selectedCatalogueGroup = group;
-      _variationAvailability.clear();
-    });
-  }
-
-  /// Returns from a selected suggestion's variations back to the
-  /// suggestions list — only reachable when [_catalogueSearchState] is
-  /// [_CatalogueSearchUiState.suggestions] (an exact match has no
-  /// suggestions list to return to).
-  void _clearSelectedCatalogueGroup() {
-    _checkAvailabilityGeneration++;
-    setState(() {
-      _selectedCatalogueGroup = null;
-      _variationAvailability.clear();
-    });
-  }
-
-  /// Controller listener: (re)schedules a debounced catalogue-suggestion
-  /// fetch as the user types. Skips fetching while there's nothing useful to
-  /// suggest — fewer than 2 characters, or the text already equals the
-  /// resolved group's `commonItemNo` (the dropdown would just repeat what's
-  /// already shown below).
-  void _onCatalogueCodeChanged() {
-    final query = _catalogueCodeController.text.trim();
-    _suggestDebounce?.cancel();
-    final resolved = _selectedCatalogueGroup?.commonItemNo.trim().toLowerCase();
-    if (query.length < 2 || query.toLowerCase() == resolved) {
-      if (_catalogueSuggestions.isNotEmpty) {
-        setState(() => _catalogueSuggestions = const []);
-      }
-      return;
-    }
-    _suggestDebounce = Timer(
-      const Duration(milliseconds: 300),
-      () => unawaited(_fetchCatalogueSuggestions(query)),
-    );
-  }
-
-  /// Best-effort as-you-type suggestions: runs the same catalogue search the
-  /// Search button uses, but only ever populates the dropdown from an exact
-  /// match or a suggestions result — every failure/no-result/session
-  /// outcome just clears the dropdown silently (the button path still
-  /// reports real errors). Superseded by [_suggestGeneration] so a slow
-  /// response can't overwrite fresher suggestions.
-  Future<void> _fetchCatalogueSuggestions(String query) async {
-    final generation = ++_suggestGeneration;
-    ItemCatalogueSearchResult result;
-    try {
-      result = await _catalogueSearchService.search(query);
-    } catch (_) {
-      return;
-    }
-    if (!mounted || generation != _suggestGeneration) return;
-    // The user kept typing (or cleared the field) after this fetch started.
-    if (_catalogueCodeController.text.trim() != query) return;
-
-    final groups = switch (result) {
-      ItemCatalogueExactMatch(:final group) => [group],
-      ItemCatalogueSuggestions(:final groups) => groups,
-      _ => const <BusinessCentralItemSearchGroup>[],
-    };
-    setState(() {
-      _catalogueSuggestions = [
-        for (final group in groups)
-          AvailabilitySuggestion(
-            code: group.commonItemNo,
-            subtitle: context.t(
-              'home.catalogueVariationCount',
-              params: {'count': '${group.variations.length}'},
-            ),
-          ),
-      ];
-    });
-  }
-
-  /// Fills the field with a tapped suggestion's code and runs the full
-  /// catalogue search for it. Cancels/stales any pending suggestion fetch so
-  /// the dropdown doesn't reappear over the resolved variations.
-  void _onSuggestionSelected(AvailabilitySuggestion suggestion) {
-    _suggestDebounce?.cancel();
-    _suggestGeneration++;
-    _catalogueCodeController.text = suggestion.code;
-    _catalogueCodeController.selection = TextSelection.collapsed(
-      offset: suggestion.code.length,
-    );
-    setState(() => _catalogueSuggestions = const []);
-    unawaited(searchFabricAvailabilityByCatalogueCode());
-  }
-
-  /// Runs the unchanged exact-`itemNo` stock lookup for one variation the
-  /// user tapped "Check" on — the same [StockLookupService] contract
-  /// `ScanStockScreen` uses, never a second, duplicated inventory-fetch/
-  /// filter/aggregate path. The result is stored per `itemNo` in
-  /// [_variationAvailability] and rendered inline on that row; other rows
-  /// are unaffected. Re-tapping a row after its result shows starts a fresh
-  /// lookup (retry).
-  Future<void> _checkVariation(BusinessCentralItemVariation variation) async {
-    final itemNo = variation.itemNo;
-    // Per-row re-entrancy guard: a rapid double-tap on the same row's
-    // button. Other rows are independent.
-    if (_variationLookupsInFlight.contains(itemNo)) return;
-    _variationLookupsInFlight.add(itemNo);
-    // Captured, not bumped: a concurrent check of another row in the same
-    // group must not invalidate this one. A new catalogue search / group
-    // selection bumps the epoch and clears the map.
-    final epoch = _checkAvailabilityGeneration;
-
-    setState(() {
-      _variationAvailability[itemNo] = const _VariationAvailability.loading();
-    });
-
-    StockLookupResult result;
-    try {
-      result = await _checkAvailabilityService.lookup(itemNo);
-    } catch (error) {
-      // A truly unexpected exception (an implementation bug) must not crash
-      // the screen; treat it like any other unexpected failure.
-      debugPrint('Check Availability lookup threw unexpectedly: $error');
-      result = StockLookupUnexpectedFailure(itemNo);
-    }
-
-    _variationLookupsInFlight.remove(itemNo);
-    // Discards a response that arrived after a new catalogue search / group
-    // selection superseded this group (or after dispose bumped the epoch).
-    if (!mounted || epoch != _checkAvailabilityGeneration) return;
-
-    if (result is StockLookupSessionExpired) {
-      // A real adapter hands off to the session coordinator (which
-      // navigates to Login) before ever returning this — matching
-      // SessionExpiredException elsewhere in the app, there is nothing
-      // controlled to show here.
-      setState(() => _variationAvailability.remove(itemNo));
-      return;
-    }
-
-    setState(() {
-      _variationAvailability[itemNo] = _VariationAvailability.resolved(
-        _stageForCheckAvailability(result),
-        result,
-      );
-    });
-  }
-
-  /// Maps every [StockLookupResult] subtype the shared [StockLookupService]
-  /// contract defines to this card's UI state — exhaustive, so a future
-  /// subtype forces this switch to be updated rather than silently falling
-  /// through. Mirrors `ScanStockScreen._stageFor`.
-  static _CheckAvailabilityUiState _stageForCheckAvailability(
-    StockLookupResult result,
-  ) => switch (result) {
-    StockLookupSuccess() => _CheckAvailabilityUiState.success,
-    StockLookupNotFound() => _CheckAvailabilityUiState.notFound,
-    StockLookupInvalidCode() => _CheckAvailabilityUiState.invalidInput,
-    StockLookupRetryableFailure() => _CheckAvailabilityUiState.retryableFailure,
-    StockLookupUnexpectedFailure() =>
-      _CheckAvailabilityUiState.retryableFailure,
-    StockLookupTemporarilyUnavailable() =>
-      _CheckAvailabilityUiState.temporarilyUnavailable,
-    // Unreachable via the production ApiStockLookupService default (only
-    // UnconfiguredStockLookupService returns this) — handled defensively
-    // with the same generic retry copy rather than omitted, so this switch
-    // stays exhaustive if a future StockLookupService swap ever returns it.
-    StockLookupMappingNotConfigured() =>
-      _CheckAvailabilityUiState.retryableFailure,
-    StockLookupSessionExpired() => _CheckAvailabilityUiState.idle,
-  };
-
   // Opens the Profile (Edit Profile) screen from the header avatar/name tap.
   void _openProfile() {
     Navigator.of(
@@ -1024,8 +521,8 @@ class _HomeScreenState extends State<HomeScreen> {
       case _navIndexOrders:
         _openTabScreen(_navIndexOrders, const OrdersScreen());
         break;
-      case _navIndexSupport:
-        _openTabScreen(_navIndexSupport, const SupportScreen());
+      case _navIndexStock:
+        _openTabScreen(_navIndexStock, const CheckAvailabilityScreen());
         break;
       case _navIndexProfile:
         _openTabScreen(_navIndexProfile, EditProfileScreen());
@@ -1062,22 +559,6 @@ class _HomeScreenState extends State<HomeScreen> {
                           label: context.t('home.scanFabricAvailability'),
                           onTap: _openScanStockScreen,
                         ),
-                        const SizedBox(height: AppSpacing.pageHorizontal),
-                        AvailabilitySearchCard(
-                          title: context.t('home.checkAvailability'),
-                          hintText: context.t('home.enterCatalogueCode'),
-                          helperText: context.t('home.checkAvailabilityHelper'),
-                          controller: _catalogueCodeController,
-                          onSearch: searchFabricAvailabilityByCatalogueCode,
-                          isLoading:
-                              _catalogueSearchState ==
-                              _CatalogueSearchUiState.loading,
-                          errorText: _catalogueSearchErrorText(),
-                          resultText: _catalogueSearchResultText(),
-                          suggestions: _catalogueSuggestions,
-                          onSuggestionSelected: _onSuggestionSelected,
-                        ),
-                        _buildCatalogueSelectionSection(),
                       ],
                     ),
                   ),
@@ -1094,38 +575,6 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
       ),
-    );
-  }
-
-  // Builds whatever belongs below the catalogue search box: nothing while
-  // idle/loading/invalidInput/noResults/error/temporarilyUnavailable (those
-  // states are already fully expressed by AvailabilitySearchCard's own
-  // errorText/resultText); the suggestions list when a search returned
-  // multiple groups and none is selected yet; otherwise the selected
-  // group's variations (an exact match, or a suggestion the user tapped),
-  // including the final stock-availability status once a variation is
-  // picked.
-  Widget _buildCatalogueSelectionSection() {
-    final selectedGroup = _selectedCatalogueGroup;
-    if (selectedGroup == null) {
-      if (_catalogueSearchState == _CatalogueSearchUiState.suggestions) {
-        return _CatalogueSuggestionsCard(
-          key: const ValueKey('catalogue-suggestions'),
-          groups: _catalogueGroups,
-          onSelectGroup: _selectCatalogueGroup,
-        );
-      }
-      return const SizedBox.shrink();
-    }
-
-    return _CatalogueVariationsCard(
-      key: const ValueKey('catalogue-variations'),
-      group: selectedGroup,
-      showBackToSuggestions:
-          _catalogueSearchState == _CatalogueSearchUiState.suggestions,
-      onBack: _clearSelectedCatalogueGroup,
-      variationAvailability: _variationAvailability,
-      onCheckVariation: _checkVariation,
     );
   }
 
@@ -1317,489 +766,6 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             child: Text(context.t('common.retry')),
           ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Catalogue search "no exact commonItemNo match" result: every group the
-/// search returned, shown as a tappable suggestion so the user can pick one
-/// to see its variations. Reuses [AvailabilitySearchCard]'s outer chrome
-/// (surface color, border, radius, shadow) so this reads as part of the
-/// same Check Availability card group rather than a visually unrelated
-/// block.
-class _CatalogueSuggestionsCard extends StatelessWidget {
-  const _CatalogueSuggestionsCard({
-    super.key,
-    required this.groups,
-    required this.onSelectGroup,
-  });
-
-  final List<BusinessCentralItemSearchGroup> groups;
-  final ValueChanged<BusinessCentralItemSearchGroup> onSelectGroup;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(top: AppSpacing.pageHorizontal),
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: AppRadius.smallAll,
-        border: Border.all(color: AppColors.border),
-        boxShadow: AppShadows.standardCard,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            context.t('home.catalogueMatchingTitle'),
-            style: const TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.bold,
-              color: Color(0xFF1A1A1A),
-            ),
-          ),
-          const SizedBox(height: 8),
-          for (final group in groups)
-            Material(
-              key: ValueKey('catalogue-group-${group.commonItemNo}'),
-              color: Colors.transparent,
-              child: InkWell(
-                onTap: () => onSelectGroup(group),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              context.t(
-                                'home.catalogueGroupLabel',
-                                params: {'code': group.commonItemNo},
-                              ),
-                              style: const TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                                color: Color(0xFF1A1A1A),
-                              ),
-                            ),
-                            Text(
-                              context.t(
-                                'home.catalogueVariationCount',
-                                params: {'count': '${group.variations.length}'},
-                              ),
-                              style: const TextStyle(
-                                fontSize: 12.5,
-                                color: AppColors.grayText,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const Icon(
-                        Icons.chevron_right_rounded,
-                        color: AppColors.grayText,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-/// A resolved catalogue group's variations — reached either from an exact
-/// `commonItemNo` match or after the user taps a suggestion. Every variation
-/// row carries its own inline "Check" button that runs the unchanged
-/// exact-`itemNo` [StockLookupService] lookup and shows a single combined
-/// availability status right on that row — independently of the other rows,
-/// and never from this group's own
-/// [BusinessCentralItemSearchGroup.totalInventory].
-class _CatalogueVariationsCard extends StatefulWidget {
-  const _CatalogueVariationsCard({
-    super.key,
-    required this.group,
-    required this.showBackToSuggestions,
-    required this.onBack,
-    required this.variationAvailability,
-    required this.onCheckVariation,
-  });
-
-  final BusinessCentralItemSearchGroup group;
-  final bool showBackToSuggestions;
-  final VoidCallback onBack;
-
-  /// Per-`itemNo` inline lookup state, owned by `_HomeScreenState`. A missing
-  /// entry means that row hasn't been checked yet.
-  final Map<String, _VariationAvailability> variationAvailability;
-
-  /// Runs (or retries) the inline availability lookup for one variation.
-  final ValueChanged<BusinessCentralItemVariation> onCheckVariation;
-
-  @override
-  State<_CatalogueVariationsCard> createState() =>
-      _CatalogueVariationsCardState();
-}
-
-class _CatalogueVariationsCardState extends State<_CatalogueVariationsCard> {
-  /// Whether the variation list is shown below the "Catalogue {code} / N
-  /// variations" header. Purely a local visual toggle — tapping the header
-  /// never touches catalogue search or any inline stock lookup; see
-  /// [_toggleExpanded].
-  bool _expanded = true;
-
-  void _toggleExpanded() => setState(() => _expanded = !_expanded);
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(top: AppSpacing.pageHorizontal),
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: AppRadius.smallAll,
-        border: Border.all(color: AppColors.border),
-        boxShadow: AppShadows.standardCard,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (widget.showBackToSuggestions)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: InkWell(
-                onTap: widget.onBack,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.chevron_left_rounded,
-                      size: 18,
-                      color: AppColors.primaryNavy,
-                    ),
-                    Text(
-                      context.t('home.catalogueMatchingTitle'),
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.primaryNavy,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          // The only tap target that toggles [_expanded] — deliberately does
-          // not call onCheckVariation, onBack, or any catalogue-search/
-          // stock-lookup seam. Purely a local UI affordance.
-          Material(
-            color: Colors.transparent,
-            child: InkWell(
-              key: const ValueKey('catalogue-variations-header'),
-              onTap: _toggleExpanded,
-              borderRadius: AppRadius.smallAll,
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          context.t(
-                            'home.catalogueGroupLabel',
-                            params: {'code': widget.group.commonItemNo},
-                          ),
-                          style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF1A1A1A),
-                          ),
-                        ),
-                        Text(
-                          context.t(
-                            'home.catalogueVariationCount',
-                            params: {
-                              'count': '${widget.group.variations.length}',
-                            },
-                          ),
-                          style: const TextStyle(
-                            fontSize: 12.5,
-                            color: AppColors.grayText,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Icon(
-                    _expanded
-                        ? Icons.expand_more_rounded
-                        : Icons.chevron_right_rounded,
-                    color: AppColors.grayText,
-                  ),
-                ],
-              ),
-            ),
-          ),
-          if (_expanded) ...[
-            const SizedBox(height: 4),
-            Text(
-              context.t('home.catalogueSelectVariation', params: {}),
-              style: const TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFF1A1A1A),
-              ),
-            ),
-            const SizedBox(height: 6),
-            for (final variation in widget.group.variations)
-              _VariationRow(
-                key: ValueKey('variation-${variation.itemNo}'),
-                variation: variation,
-                availability:
-                    widget.variationAvailability[variation.itemNo],
-                onCheck: () => widget.onCheckVariation(variation),
-              ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-/// One variation's inline availability lookup state, owned by
-/// `_HomeScreenState` and passed down per row.
-class _VariationAvailability {
-  const _VariationAvailability.loading()
-    : state = _CheckAvailabilityUiState.loading,
-      result = null;
-
-  const _VariationAvailability.resolved(this.state, this.result);
-
-  final _CheckAvailabilityUiState state;
-  final StockLookupResult? result;
-}
-
-/// One variation row inside [_CatalogueVariationsCard]: the exact `itemNo`
-/// (plus any optional descriptive fields the grouped response returned) on
-/// the left, and an inline "Check" button that resolves to a single combined
-/// availability status — green (in stock), traffic-light yellow (low →
-/// "contact support"), or red (out of stock) — shown full-width just below
-/// the row. Never renders the underlying remaining quantity; other rows are
-/// unaffected while this one loads.
-class _VariationRow extends StatelessWidget {
-  const _VariationRow({
-    super.key,
-    required this.variation,
-    required this.availability,
-    required this.onCheck,
-  });
-
-  final BusinessCentralItemVariation variation;
-  final _VariationAvailability? availability;
-  final VoidCallback onCheck;
-
-  Widget _checkButton(BuildContext context, {bool retry = false}) {
-    return OutlinedButton(
-      key: ValueKey('variation-check-${variation.itemNo}'),
-      onPressed: onCheck,
-      style: OutlinedButton.styleFrom(
-        minimumSize: const Size(0, 34),
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        foregroundColor: AppColors.primaryNavy,
-        side: const BorderSide(color: AppColors.primaryNavy),
-        textStyle: const TextStyle(
-          fontSize: 12.5,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-      child: Text(
-        context.t(retry ? 'common.retry' : 'home.checkVariationAction'),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final description = variation.description;
-    final unit = variation.baseUnitOfMeasure;
-    final subtitleParts = [
-      if (description != null && description.isNotEmpty) description,
-      if (unit != null && unit.isNotEmpty) unit,
-    ];
-
-    final entry = availability;
-    final state = entry?.state;
-    final result = entry?.result;
-
-    Widget? inlineAction;
-    Widget? belowLine;
-
-    if (entry == null || state == _CheckAvailabilityUiState.idle) {
-      inlineAction = _checkButton(context);
-    } else if (state == _CheckAvailabilityUiState.loading) {
-      inlineAction = SizedBox(
-        key: ValueKey('variation-checking-${variation.itemNo}'),
-        width: 18,
-        height: 18,
-        child: const CircularProgressIndicator(strokeWidth: 2),
-      );
-    } else if (state == _CheckAvailabilityUiState.success &&
-        result is StockLookupSuccess) {
-      belowLine = _StockStatusPill(
-        level: result.combinedAvailabilityLevel,
-        expectedRestockDate: result.expectedRestockDate,
-      );
-    } else if (state == _CheckAvailabilityUiState.notFound) {
-      // No open inventory rows for this exact itemNo — effectively out of
-      // stock (still no figure shown), but incoming stock already on a
-      // purchase order still surfaces its expected receipt date.
-      belowLine = _StockStatusPill(
-        level: StockAvailabilityLevel.outOfStock,
-        expectedRestockDate: result is StockLookupNotFound
-            ? result.expectedRestockDate
-            : null,
-      );
-    } else {
-      // retryableFailure / temporarilyUnavailable / invalidInput
-      inlineAction = _checkButton(context, retry: true);
-      belowLine = Text(
-        state == _CheckAvailabilityUiState.temporarilyUnavailable
-            ? context.t('home.checkAvailabilityUnavailable')
-            : context.t('home.catalogueLookupError'),
-        key: ValueKey('variation-error-${variation.itemNo}'),
-        style: const TextStyle(fontSize: 12, color: AppColors.dangerRed),
-      );
-    }
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      variation.itemNo,
-                      style: const TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF1A1A1A),
-                      ),
-                    ),
-                    if (subtitleParts.isNotEmpty)
-                      Text(
-                        subtitleParts.join(' · '),
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: AppColors.grayText,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              if (inlineAction != null) ...[
-                const SizedBox(width: 8),
-                inlineAction,
-              ],
-            ],
-          ),
-          if (belowLine != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: belowLine,
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-/// The single combined availability status shown under a checked variation
-/// row — one full-width coloured pill, never a per-location breakdown and
-/// never the underlying quantity. Colours come from the dedicated
-/// `AppColors.stock*` tokens (forest green / traffic-light yellow / red).
-class _StockStatusPill extends StatelessWidget {
-  const _StockStatusPill({required this.level, this.expectedRestockDate});
-
-  final StockAvailabilityLevel level;
-
-  /// The earliest purchase-order expected-receipt date after the lookup
-  /// date, fed by `StockLookupSuccess.expectedRestockDate` /
-  /// `StockLookupNotFound.expectedRestockDate` — shown beside an
-  /// out-of-stock status as "stock expected by this date"; `null` when no
-  /// incoming stock is on order.
-  final DateTime? expectedRestockDate;
-
-  @override
-  Widget build(BuildContext context) {
-    final (Color bg, Color fg, String keySuffix, String label) = switch (level) {
-      StockAvailabilityLevel.available => (
-        AppColors.stockAvailableBg,
-        AppColors.stockAvailableText,
-        'available',
-        context.t('common.available'),
-      ),
-      StockAvailabilityLevel.low => (
-        AppColors.stockLowBg,
-        AppColors.stockLowText,
-        'low',
-        context.t('common.contactSupportForInquiries'),
-      ),
-      StockAvailabilityLevel.outOfStock => (
-        AppColors.stockOutBg,
-        AppColors.stockOutText,
-        'out',
-        context.t('home.stockOutOfStock'),
-      ),
-    };
-    final restockDate = expectedRestockDate;
-
-    return Container(
-      key: ValueKey('variation-status-$keySuffix'),
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: AppRadius.smallAll,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w700,
-              color: fg,
-            ),
-          ),
-          if (restockDate != null)
-            Text(
-              context.t(
-                'home.stockExpectedBy',
-                params: {
-                  'date': MaterialLocalizations.of(
-                    context,
-                  ).formatMediumDate(restockDate),
-                },
-              ),
-              key: const ValueKey('variation-restock-date'),
-              style: TextStyle(fontSize: 12, color: fg),
-            ),
         ],
       ),
     );

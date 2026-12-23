@@ -75,6 +75,24 @@ final class StockLocationAvailability {
   bool get isLowStockInMeters =>
       isMeasuredInMeters && remainingQuantity <= lowStockThresholdMeters;
 
+  /// This single location's status, using exactly the same rules as
+  /// [StockLookupSuccess.combinedAvailabilityLevel] but applied to this
+  /// entry alone (never summed with other locations):
+  /// - nothing remaining (`<= 0`) → [StockAvailabilityLevel.outOfStock];
+  /// - meters at/below [lowStockThresholdMeters] →
+  ///   [StockAvailabilityLevel.low];
+  /// - otherwise → [StockAvailabilityLevel.available].
+  ///
+  /// Used by the Stock tab's Variation detail screen to colour each
+  /// location's own quantity line (that screen shows real per-location
+  /// quantities — product decision 2026-12-23; never summed across
+  /// locations).
+  StockAvailabilityLevel get availabilityLevel {
+    if (remainingQuantity <= 0) return StockAvailabilityLevel.outOfStock;
+    if (isLowStockInMeters) return StockAvailabilityLevel.low;
+    return StockAvailabilityLevel.available;
+  }
+
   @override
   bool operator ==(Object other) =>
       other is StockLocationAvailability &&

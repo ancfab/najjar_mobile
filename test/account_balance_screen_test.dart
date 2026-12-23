@@ -31,7 +31,7 @@ import 'package:anc_fabrics/models/local_customer_profile.dart';
 import 'package:anc_fabrics/screens/account_balance_screen.dart';
 import 'package:anc_fabrics/screens/edit_profile_screen.dart';
 import 'package:anc_fabrics/screens/orders_screen.dart';
-import 'package:anc_fabrics/screens/support_screen.dart';
+import 'package:anc_fabrics/screens/check_availability_screen.dart';
 import 'package:anc_fabrics/services/account_balance_service.dart';
 import 'package:anc_fabrics/services/anc_api_client.dart';
 import 'package:anc_fabrics/services/auth_service.dart';
@@ -1314,14 +1314,14 @@ void main() {
   });
 
   group('Bottom navigation', () {
-    testWidgets('Shows the Home, Orders, Support, and Profile tabs', (
+    testWidgets('Shows the Home, Orders, Stock, and Profile tabs', (
       tester,
     ) async {
       await _pumpAccountBalanceScreen(tester);
 
       expect(find.text('Home'), findsOneWidget);
       expect(find.text('Orders'), findsOneWidget);
-      expect(find.text('Support'), findsOneWidget);
+      expect(find.text('Stock'), findsOneWidget);
       expect(find.text('Profile'), findsOneWidget);
     });
 
@@ -1348,7 +1348,7 @@ void main() {
       },
     );
 
-    testWidgets('Selecting Orders, Support, and Profile pushes each screen', (
+    testWidgets('Selecting Orders, Stock, and Profile pushes each screen', (
       tester,
     ) async {
       await _pumpAccountBalanceScreen(tester);
@@ -1359,10 +1359,11 @@ void main() {
       await tester.pageBack();
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Support'));
+      await tester.tap(find.text('Stock'));
       await tester.pumpAndSettle();
-      expect(find.byType(SupportScreen), findsOneWidget);
-      await tester.pageBack();
+      expect(find.byType(CheckAvailabilityScreen), findsOneWidget);
+      // The Stock tab root has no back arrow; use the system back button.
+      await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('Profile'));

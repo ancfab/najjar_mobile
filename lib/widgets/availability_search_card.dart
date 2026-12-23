@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_radius.dart';
-import '../theme/app_shadows.dart';
 
 /// One as-you-type catalogue suggestion shown in [AvailabilitySearchCard]'s
 /// dropdown — a `commonItemNo` [code] and an optional [subtitle] (e.g. the
@@ -14,12 +13,15 @@ class AvailabilitySuggestion {
   final String? subtitle;
 }
 
+/// The Check Availability search field, in the approved Stock-tab design: a
+/// soft rounded field with a leading search action (tap it, or submit from
+/// the keyboard, to search), an inline spinner while a search is in flight,
+/// an optional as-you-type suggestions dropdown, and an error/result line
+/// below.
 class AvailabilitySearchCard extends StatelessWidget {
   const AvailabilitySearchCard({
     super.key,
-    required this.title,
     required this.hintText,
-    required this.helperText,
     this.controller,
     this.onSearch,
     this.isLoading = false,
@@ -27,22 +29,23 @@ class AvailabilitySearchCard extends StatelessWidget {
     this.resultText,
     this.suggestions = const [],
     this.onSuggestionSelected,
+    this.searchTooltip,
+    this.onDark = false,
   });
 
-  final String title;
   final String hintText;
-  final String helperText;
   final TextEditingController? controller;
   final VoidCallback? onSearch;
 
-  /// Shows a spinner in the search button and disables input while a
-  /// lookup is in flight.
+  /// Shows a spinner in place of the search action and disables input
+  /// while a lookup is in flight.
   final bool isLoading;
 
-  /// Validation/error message shown below the helper text, if any.
+  /// Validation/error message shown below the field, if any.
   final String? errorText;
 
-  /// Success/no-results message shown below the helper text, if any.
+  /// No-results message shown below the field, if any (ignored while
+  /// [errorText] is set).
   final String? resultText;
 
   /// As-you-type catalogue suggestions rendered as a bounded, scrollable
@@ -52,150 +55,125 @@ class AvailabilitySearchCard extends StatelessWidget {
   /// Called when the user taps a suggestion row.
   final ValueChanged<AvailabilitySuggestion>? onSuggestionSelected;
 
+  /// Accessibility label for the search action.
+  final String? searchTooltip;
+
+  /// Renders the field for a dark (navy) header: a translucent navy fill,
+  /// white text and icon, and light hint/error text.
+  final bool onDark;
+
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: AppRadius.smallAll,
-        border: Border.all(color: AppColors.border),
-        boxShadow: AppShadows.standardCard,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              // TODO: Swap for the exact archive icon asset from Figma if provided.
-              const Icon(
-                Icons.inventory_2_rounded,
-                color: AppColors.primaryNavy,
-                size: 20,
-              ),
-              const SizedBox(width: 8),
-              Flexible(
-                child: Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF1A1A1A),
-                  ),
-                ),
-              ),
-            ],
+    final fieldRadius = BorderRadius.circular(18);
+    final fill = onDark ? AppColors.stockHeaderField : const Color(0xFFF7F8FA);
+    final borderColor = onDark ? Colors.transparent : const Color(0xFFE2E5EC);
+    final iconColor = onDark ? Colors.white : AppColors.grayText;
+    final textColor = onDark ? Colors.white : AppColors.textNavy;
+    final hintColor = onDark
+        ? Colors.white.withValues(alpha: 0.6)
+        : AppColors.grayText;
+    final errorColor = onDark ? const Color(0xFFFFB4B4) : AppColors.dangerRed;
+    final resultColor = onDark
+        ? Colors.white.withValues(alpha: 0.85)
+        : AppColors.grayText;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          constraints: const BoxConstraints(minHeight: 58),
+          decoration: BoxDecoration(
+            color: fill,
+            borderRadius: fieldRadius,
+            border: Border.all(color: borderColor),
           ),
-          const SizedBox(height: 14),
-          Row(
+          child: Row(
             children: [
-              Expanded(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 44),
-                  child: TextField(
-                    controller: controller,
-                    enabled: !isLoading,
-                    style: const TextStyle(fontSize: 14),
-                    onSubmitted: (_) => onSearch?.call(),
-                    decoration: InputDecoration(
-                      hintText: hintText,
-                      hintStyle: const TextStyle(
-                        color: AppColors.grayText,
-                        fontSize: 14,
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                      ),
-                      border: OutlineInputBorder(
-                        borderRadius: AppRadius.smallAll,
-                        borderSide: const BorderSide(color: AppColors.border),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: AppRadius.smallAll,
-                        borderSide: const BorderSide(color: AppColors.border),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: AppRadius.smallAll,
-                        borderSide: const BorderSide(
-                          color: AppColors.primaryNavy,
-                        ),
-                      ),
+              // The search action — the only InkWell in this field, so it
+              // stays a stable tap target across idle/loading states.
+              Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  borderRadius: fieldRadius,
+                  onTap: isLoading ? null : onSearch,
+                  child: Tooltip(
+                    message: searchTooltip ?? hintText,
+                    child: SizedBox(
+                      width: 56,
+                      height: 58,
+                      child: isLoading
+                          ? Padding(
+                              padding: const EdgeInsets.all(18),
+                              child: CircularProgressIndicator(
+                                color: iconColor,
+                                strokeWidth: 2,
+                              ),
+                            )
+                          : Icon(
+                              Icons.search_rounded,
+                              color: iconColor,
+                              size: 26,
+                            ),
                     ),
                   ),
                 ),
               ),
-              const SizedBox(width: 10),
-              Material(
-                color: AppColors.primaryNavy,
-                borderRadius: AppRadius.smallAll,
-                child: InkWell(
-                  borderRadius: AppRadius.smallAll,
-                  onTap: isLoading ? null : onSearch,
-                  child: SizedBox(
-                    width: 44,
-                    height: 44,
-                    child: isLoading
-                        ? const Padding(
-                            padding: EdgeInsets.all(12),
-                            child: CircularProgressIndicator(
-                              color: Colors.white,
-                              strokeWidth: 2,
-                            ),
-                          )
-                        : const Icon(
-                            Icons.search_rounded,
-                            color: Colors.white,
-                            size: 20,
-                          ),
+              Expanded(
+                child: TextField(
+                  controller: controller,
+                  enabled: !isLoading,
+                  textInputAction: TextInputAction.search,
+                  cursorColor: textColor,
+                  style: TextStyle(fontSize: 18, color: textColor),
+                  onSubmitted: (_) => onSearch?.call(),
+                  decoration: InputDecoration(
+                    hintText: hintText,
+                    hintMaxLines: 1,
+                    hintStyle: TextStyle(color: hintColor, fontSize: 17),
+                    isCollapsed: true,
+                    contentPadding: const EdgeInsetsDirectional.only(
+                      end: 16,
+                      top: 18,
+                      bottom: 18,
+                    ),
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    disabledBorder: InputBorder.none,
                   ),
                 ),
               ),
             ],
           ),
-          if (suggestions.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            _SuggestionsDropdown(
-              suggestions: suggestions,
-              onSelected: onSuggestionSelected,
-            ),
-          ],
-          const SizedBox(height: 12),
-          Text(
-            helperText,
-            style: const TextStyle(fontSize: 12.5, color: AppColors.grayText),
+        ),
+        if (suggestions.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          _SuggestionsDropdown(
+            suggestions: suggestions,
+            onSelected: onSuggestionSelected,
           ),
-          if (errorText != null) ...[
-            const SizedBox(height: 8),
-            Text(
-              errorText!,
-              style: const TextStyle(
-                fontSize: 12.5,
-                color: AppColors.dangerRed,
-              ),
-            ),
-          ] else if (resultText != null) ...[
-            const SizedBox(height: 8),
-            Text(
-              resultText!,
-              style: const TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
-                color: AppColors.darkTeal,
-              ),
-            ),
-          ],
         ],
-      ),
+        if (errorText != null) ...[
+          const SizedBox(height: 8),
+          Text(errorText!, style: TextStyle(fontSize: 13, color: errorColor)),
+        ] else if (resultText != null) ...[
+          const SizedBox(height: 8),
+          Text(
+            resultText!,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: resultColor,
+            ),
+          ),
+        ],
+      ],
     );
   }
 }
 
 /// The bounded, scrollable list of [AvailabilitySuggestion]s shown under the
 /// field. Height-capped so a large result set scrolls internally instead of
-/// pushing the rest of the Home screen down.
+/// pushing the rest of the screen down.
 class _SuggestionsDropdown extends StatelessWidget {
   const _SuggestionsDropdown({
     required this.suggestions,
@@ -228,14 +206,9 @@ class _SuggestionsDropdown extends StatelessWidget {
           final subtitle = suggestion.subtitle;
           return InkWell(
             key: ValueKey('availability-suggestion-${suggestion.code}'),
-            onTap: onSelected == null
-                ? null
-                : () => onSelected!(suggestion),
+            onTap: onSelected == null ? null : () => onSelected!(suggestion),
             child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: 10,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               child: Row(
                 children: [
                   const Icon(
