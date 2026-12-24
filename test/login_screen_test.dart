@@ -22,11 +22,13 @@ import 'package:anc_fabrics/config/api_config.dart';
 import 'package:anc_fabrics/screens/contact_us_screen.dart';
 import 'package:anc_fabrics/screens/home_screen.dart';
 import 'package:anc_fabrics/screens/login_screen.dart';
+import 'package:anc_fabrics/screens/support_screen.dart';
 import 'package:anc_fabrics/services/anc_api_client.dart';
 import 'package:anc_fabrics/services/auth_service.dart';
 import 'package:anc_fabrics/services/session_messages.dart';
 import 'package:anc_fabrics/services/session_storage_exception.dart';
 import 'package:anc_fabrics/services/session_storage_keys.dart';
+import 'package:anc_fabrics/widgets/custom_bottom_nav.dart';
 import 'package:anc_fabrics/widgets/login/primary_login_button.dart';
 import 'package:anc_fabrics/widgets/syria_flag.dart';
 
@@ -775,5 +777,38 @@ void main() {
       expect(find.byType(ContactUsScreen), findsOneWidget);
       expect(find.byType(LoginScreen), findsNothing);
     });
+
+    testWidgets(
+      'Support sits next to Privacy Policy and Terms of Service, and opens '
+      'the Support page without the signed-in bottom tab bar',
+      (tester) async {
+        await _pumpLoginScreen(tester);
+
+        // Footer order: Privacy Policy · Support · Terms of Service.
+        final privacy = tester.getCenter(find.text('Privacy Policy'));
+        final support = tester.getCenter(
+          find.byKey(const ValueKey('login-footer-support')),
+        );
+        final terms = tester.getCenter(find.text('Terms of Service'));
+        expect(privacy.dx, lessThan(support.dx));
+        expect(support.dx, lessThan(terms.dx));
+        expect(support.dy, privacy.dy);
+
+        final link = find.byKey(const ValueKey('login-footer-support'));
+        await tester.ensureVisible(link);
+        await tester.pumpAndSettle();
+        await tester.tap(link);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(SupportScreen), findsOneWidget);
+        // Signed out: no Home / Orders / Stock / Profile tabs.
+        expect(find.byType(CustomBottomNav), findsNothing);
+
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        expect(find.byType(LoginScreen), findsOneWidget);
+        expect(find.byType(SupportScreen), findsNothing);
+      },
+    );
   });
 }

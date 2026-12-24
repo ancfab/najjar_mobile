@@ -45,6 +45,7 @@ class SupportScreen extends StatefulWidget {
     this.regions,
     SupportRegionService? regionService,
     this.authService,
+    this.showBottomNav = true,
   }) : whatsAppLauncher = whatsAppLauncher ?? const WhatsAppLauncher(),
        phoneLauncher = phoneLauncher ?? const PhoneLauncher(),
        regionService = regionService ?? const SupportRegionService();
@@ -81,6 +82,12 @@ class SupportScreen extends StatefulWidget {
   /// [AuthService] wired to a fake session store instead of touching real
   /// secure storage.
   final AuthService? authService;
+
+  /// Whether the app's main bottom tab bar is shown. False when opened
+  /// from the Login screen footer: a signed-out user must not be able to
+  /// tap into Home / Orders / Stock / Profile from here (the app bar's back
+  /// button returns to Login instead).
+  final bool showBottomNav;
 
   @override
   State<SupportScreen> createState() => _SupportScreenState();
@@ -326,8 +333,8 @@ class _SupportScreenState extends State<SupportScreen> {
   }
 
   // Handles the shared bottom tab bar's taps — see main_bottom_nav.dart.
-  // Support is no longer a footer destination (replaced by Stock, pending a
-  // new entry point for this screen), so no tab is shown as selected and
+  // Support is not a footer destination (its entry point is the Login
+  // footer, next to Privacy Policy), so no tab is shown as selected and
   // every tab tap navigates.
   void _handleBottomNavTap(int tabIndex) {
     handleMainBottomNavTap(context, tabIndex, ownTabIndex: kMainNavIndexNone);
@@ -452,10 +459,11 @@ class _SupportScreenState extends State<SupportScreen> {
                 ),
               ),
             ),
-            CustomBottomNav(
-              currentIndex: kMainNavIndexNone,
-              onTap: _handleBottomNavTap,
-            ),
+            if (widget.showBottomNav)
+              CustomBottomNav(
+                currentIndex: kMainNavIndexNone,
+                onTap: _handleBottomNavTap,
+              ),
           ],
         ),
       ),
@@ -482,13 +490,15 @@ class _SupportScreenState extends State<SupportScreen> {
                 color: AppColors.darkRedBrown,
               ),
               const SizedBox(width: 6),
-              Text(
-                context.t('support.tag'),
-                style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 1.0,
-                  color: AppColors.darkRedBrown,
+              Flexible(
+                child: Text(
+                  context.t('support.tag'),
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.0,
+                    color: AppColors.darkRedBrown,
+                  ),
                 ),
               ),
             ],

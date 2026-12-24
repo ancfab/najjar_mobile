@@ -18,6 +18,7 @@ import '../widgets/login/password_field.dart';
 import '../widgets/login/primary_login_button.dart';
 import '../widgets/login/secondary_back_button.dart';
 import 'contact_us_screen.dart';
+import 'support_screen.dart';
 import 'home_screen.dart';
 
 /// Purpose: The Login screen's form state and presentation.
@@ -315,6 +316,16 @@ class _LoginScreenState extends State<LoginScreen> {
     // TODO: Navigate to the Privacy Policy screen once it exists.
   }
 
+  void _handleSupport() {
+    // Signed out here, so the Support page opens without the app's main
+    // bottom tab bar; its app bar back button returns to Login.
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => const SupportScreen(showBottomNav: false),
+      ),
+    );
+  }
+
   void _handleTermsOfService() {
     // TODO: Navigate to the Terms of Service screen once it exists.
   }
@@ -418,6 +429,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   const SizedBox(height: 16),
                   LoginFooter(
                     onPrivacyPolicyTap: _handlePrivacyPolicy,
+                    onSupportTap: _handleSupport,
                     onTermsOfServiceTap: _handleTermsOfService,
                   ),
                 ],

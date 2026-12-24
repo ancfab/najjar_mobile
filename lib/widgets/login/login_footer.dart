@@ -3,16 +3,18 @@ import 'package:flutter/material.dart';
 import '../../localization/translations.dart';
 import '../../theme/app_colors.dart';
 
-/// Footer with copyright text and tappable Privacy Policy / Terms of Service
-/// links.
+/// Footer with copyright text and tappable Privacy Policy / Support /
+/// Terms of Service links.
 class LoginFooter extends StatelessWidget {
   const LoginFooter({
     super.key,
     required this.onPrivacyPolicyTap,
+    required this.onSupportTap,
     required this.onTermsOfServiceTap,
   });
 
   final VoidCallback onPrivacyPolicyTap;
+  final VoidCallback onSupportTap;
   final VoidCallback onTermsOfServiceTap;
 
   @override
@@ -40,6 +42,11 @@ class LoginFooter extends StatelessWidget {
               onTap: onPrivacyPolicyTap,
             ),
             _FooterLink(
+              key: const ValueKey('login-footer-support'),
+              text: context.t('support.title'),
+              onTap: onSupportTap,
+            ),
+            _FooterLink(
               text: context.t('login.termsOfService'),
               onTap: onTermsOfServiceTap,
             ),
@@ -51,7 +58,7 @@ class LoginFooter extends StatelessWidget {
 }
 
 class _FooterLink extends StatelessWidget {
-  const _FooterLink({required this.text, required this.onTap});
+  const _FooterLink({super.key, required this.text, required this.onTap});
 
   final String text;
   final VoidCallback onTap;
