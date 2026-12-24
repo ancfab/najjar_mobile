@@ -21,6 +21,11 @@ import '../utils/responsive.dart';
 /// [headerBottom] (e.g. the search field) sits inside the navy header under
 /// the title row. [bottom] (the contact bar and the footer nav) is pinned
 /// below the scrollable [body].
+///
+/// The header and pinned bars have a fixed height, so on short windows they
+/// give way to the content: on a phone in landscape the header scrolls away
+/// with the page instead of staying put, and while the keyboard leaves
+/// little room the [bottom] bars are hidden until it closes.
 class StockSheetScaffold extends StatelessWidget {
   const StockSheetScaffold({
     super.key,
@@ -47,94 +52,123 @@ class StockSheetScaffold extends StatelessWidget {
   final Widget body;
   final List<Widget> bottom;
 
+  /// Window height below which the header scrolls with the content. Every
+  /// phone in landscape is shorter than this; no portrait phone or tablet
+  /// is.
+  static const double _shortWindowHeight = 500;
+
   @override
   Widget build(BuildContext context) {
     final initialsText = initials;
     final header = headerBottom;
+    final windowHeight = MediaQuery.sizeOf(context).height;
+    final keyboardHeight = MediaQuery.viewInsetsOf(context).bottom;
+    // Deliberately ignores the keyboard: switching layouts while it opens
+    // would rebuild the search field and drop its focus.
+    final headerScrolls = windowHeight < _shortWindowHeight;
+    final hideBottom =
+        keyboardHeight > 0 &&
+        windowHeight - keyboardHeight < _shortWindowHeight;
+
+    final headerChildren = <Widget>[
+      ClampedTextScale(
+        child: Padding(
+          padding: EdgeInsetsDirectional.fromSTEB(
+            showBackButton ? 4 : 24,
+            18,
+            24,
+            header == null ? 28 : 0,
+          ),
+          child: Row(
+            children: [
+              if (showBackButton)
+                // Standard BackButton: directional icon flips in RTL,
+                // localized tooltip, and pops via maybePop.
+                const BackButton(
+                  key: ValueKey('stock-header-back'),
+                  color: Colors.white,
+                ),
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 24,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.2,
+                  ),
+                ),
+              ),
+              if (initialsText != null && initialsText.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(start: 12),
+                  child: Text(
+                    initialsText,
+                    key: const ValueKey('stock-header-initials'),
+                    style: const TextStyle(
+                      color: AppColors.headerGold,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w500,
+                      letterSpacing: 3,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+      if (header != null)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 22),
+          child: ResponsiveMaxWidth(child: header),
+        ),
+    ];
+    final sheet = Container(
+      width: double.infinity,
+      decoration: const BoxDecoration(
+        color: AppColors.stockSheet,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          const SizedBox(height: 12),
+          Container(
+            width: 48,
+            height: 5,
+            decoration: BoxDecoration(
+              color: const Color(0xFFCFD2DA),
+              borderRadius: BorderRadius.circular(3),
+            ),
+          ),
+          Expanded(child: body),
+          if (!headerScrolls && !hideBottom) ...bottom,
+        ],
+      ),
+    );
+
     return Scaffold(
       backgroundColor: AppColors.stockNavy,
       body: SafeArea(
         bottom: false,
         child: Column(
           children: [
-            ClampedTextScale(
-              child: Padding(
-                padding: EdgeInsetsDirectional.fromSTEB(
-                  showBackButton ? 4 : 24,
-                  18,
-                  24,
-                  header == null ? 28 : 0,
-                ),
-                child: Row(
-                  children: [
-                    if (showBackButton)
-                      // Standard BackButton: directional icon flips in RTL,
-                      // localized tooltip, and pops via maybePop.
-                      const BackButton(
-                        key: ValueKey('stock-header-back'),
-                        color: Colors.white,
-                      ),
-                    Expanded(
-                      child: Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 24,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: 0.2,
-                        ),
-                      ),
-                    ),
-                    if (initialsText != null && initialsText.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsetsDirectional.only(start: 12),
-                        child: Text(
-                          initialsText,
-                          key: const ValueKey('stock-header-initials'),
-                          style: const TextStyle(
-                            color: AppColors.headerGold,
-                            fontSize: 17,
-                            fontWeight: FontWeight.w500,
-                            letterSpacing: 3,
-                          ),
-                        ),
-                      ),
+            if (headerScrolls) ...[
+              Expanded(
+                child: NestedScrollView(
+                  headerSliverBuilder: (context, _) => [
+                    SliverList.list(children: headerChildren),
                   ],
+                  body: sheet,
                 ),
               ),
-            ),
-            if (header != null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 18, 20, 22),
-                child: ResponsiveMaxWidth(child: header),
-              ),
-            Expanded(
-              child: Container(
-                width: double.infinity,
-                decoration: const BoxDecoration(
-                  color: AppColors.stockSheet,
-                  borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: Column(
-                  children: [
-                    const SizedBox(height: 12),
-                    Container(
-                      width: 48,
-                      height: 5,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFCFD2DA),
-                        borderRadius: BorderRadius.circular(3),
-                      ),
-                    ),
-                    Expanded(child: body),
-                    ...bottom,
-                  ],
-                ),
-              ),
-            ),
+              if (!hideBottom) ...bottom,
+            ] else ...[
+              ...headerChildren,
+              Expanded(child: sheet),
+            ],
           ],
         ),
       ),
@@ -457,53 +491,55 @@ class _OrderContactBarState extends State<OrderContactBar> {
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
       color: AppColors.surface,
-      child: ClampedTextScale(
-        child: Row(
-          children: [
-            Expanded(
-              child: OutlinedButton.icon(
-                key: const ValueKey('stock-call-orders-button'),
-                onPressed: _callOrders,
-                icon: const Icon(Icons.call_outlined, size: 22),
-                label: Text(
-                  context.t('stockCheck.callOrders'),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.stockNavy,
-                  backgroundColor: AppColors.surface,
-                  minimumSize: const Size(0, 54),
-                  side: const BorderSide(
-                    color: AppColors.stockNavy,
-                    width: 1.5,
+      child: ResponsiveMaxWidth(
+        child: ClampedTextScale(
+          child: Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  key: const ValueKey('stock-call-orders-button'),
+                  onPressed: _callOrders,
+                  icon: const Icon(Icons.call_outlined, size: 22),
+                  label: Text(
+                    context.t('stockCheck.callOrders'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  shape: shape,
-                  textStyle: textStyle,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.stockNavy,
+                    backgroundColor: AppColors.surface,
+                    minimumSize: const Size(0, 54),
+                    side: const BorderSide(
+                      color: AppColors.stockNavy,
+                      width: 1.5,
+                    ),
+                    shape: shape,
+                    textStyle: textStyle,
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: FilledButton.icon(
-                key: const ValueKey('stock-whatsapp-button'),
-                onPressed: _openWhatsApp,
-                icon: const WhatsAppGlyph(size: 22, color: Colors.white),
-                label: Text(
-                  context.t('stockCheck.whatsapp'),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.whatsappGreen,
-                  foregroundColor: Colors.white,
-                  minimumSize: const Size(0, 54),
-                  shape: shape,
-                  textStyle: textStyle,
+              const SizedBox(width: 14),
+              Expanded(
+                child: FilledButton.icon(
+                  key: const ValueKey('stock-whatsapp-button'),
+                  onPressed: _openWhatsApp,
+                  icon: const WhatsAppGlyph(size: 22, color: Colors.white),
+                  label: Text(
+                    context.t('stockCheck.whatsapp'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.whatsappGreen,
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size(0, 54),
+                    shape: shape,
+                    textStyle: textStyle,
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

@@ -1223,7 +1223,10 @@ class _VariationBlock extends StatelessWidget {
                   Flexible(
                     child: Padding(
                       padding: const EdgeInsets.only(top: 6),
-                      child: trailing,
+                      child: Align(
+                        alignment: AlignmentDirectional.topEnd,
+                        child: trailing,
+                      ),
                     ),
                   ),
                 ],

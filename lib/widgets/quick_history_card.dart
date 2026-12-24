@@ -4,6 +4,7 @@ import '../localization/translations.dart';
 import '../models/account_transaction.dart';
 import '../theme/app_colors.dart';
 import '../utils/currency.dart';
+import '../utils/responsive.dart';
 
 /// Bordered white card showing the Account Balance screen's Quick History
 /// list: a "QUICK HISTORY" header with a "See all" chevron action, and a
@@ -143,31 +144,32 @@ class _QuickHistoryRow extends StatelessWidget {
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: Text(
-                  transaction.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textNavy,
+                child: LeadingTrailingRow(
+                  leading: Text(
+                    transaction.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textNavy,
+                    ),
                   ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                isNeutral
-                    ? formatCurrency(
-                        transaction.amount,
-                        currencyCode: transaction.currencyCode,
-                      )
-                    : formatSignedCurrency(transaction.amount),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  color: amountColor,
+                  trailing: Text(
+                    isNeutral
+                        ? formatCurrency(
+                            transaction.amount,
+                            currencyCode: transaction.currencyCode,
+                          )
+                        : formatSignedCurrency(transaction.amount),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: amountColor,
+                    ),
+                  ),
                 ),
               ),
             ],

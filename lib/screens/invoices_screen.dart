@@ -359,35 +359,37 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
         }
         return RefreshIndicator(
           onRefresh: _loadFirstPage,
-          child: ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              for (final group in _groups) ...[
-                _InvoiceCard(
-                  group: group,
-                  onTap: () => _openInvoice(group),
-                  isExporting: _exportingDocumentNo == group.documentNo,
-                ),
-                const SizedBox(height: 10),
-              ],
-              if (_service.hasNextPage)
-                Center(
-                  child: _isLoadingMore
-                      ? const Padding(
-                          padding: EdgeInsets.all(12),
-                          child: SizedBox(
-                            width: 22,
-                            height: 22,
-                            child: CircularProgressIndicator(strokeWidth: 2),
+          child: ResponsiveMaxWidth(
+            child: ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                for (final group in _groups) ...[
+                  _InvoiceCard(
+                    group: group,
+                    onTap: () => _openInvoice(group),
+                    isExporting: _exportingDocumentNo == group.documentNo,
+                  ),
+                  const SizedBox(height: 10),
+                ],
+                if (_service.hasNextPage)
+                  Center(
+                    child: _isLoadingMore
+                        ? const Padding(
+                            padding: EdgeInsets.all(12),
+                            child: SizedBox(
+                              width: 22,
+                              height: 22,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                          )
+                        : TextButton(
+                            key: const ValueKey('invoices-load-more'),
+                            onPressed: _loadMore,
+                            child: Text(context.t('invoices.loadMore')),
                           ),
-                        )
-                      : TextButton(
-                          key: const ValueKey('invoices-load-more'),
-                          onPressed: _loadMore,
-                          child: Text(context.t('invoices.loadMore')),
-                        ),
-                ),
-            ],
+                  ),
+              ],
+            ),
           ),
         );
     }
@@ -480,32 +482,21 @@ class _InvoiceCard extends StatelessWidget {
                     const SizedBox(height: 12),
                     const Divider(height: 1, color: AppColors.border),
                     const SizedBox(height: 12),
-                    Row(
+                    LeadingTrailingRow(
                       crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Expanded(
-                          child: paymentMethod == null
-                              ? const SizedBox.shrink()
-                              : _buildPaymentMethodChip(context, paymentMethod),
+                      leading: paymentMethod == null
+                          ? const SizedBox.shrink()
+                          : _buildPaymentMethodChip(context, paymentMethod),
+                      trailing: Text(
+                        formatCurrencyOrUnknown(
+                          group.totalIncludingVat,
+                          currencyCode: group.currencyCode,
                         ),
-                        const SizedBox(width: 8),
-                        Flexible(
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: AlignmentDirectional.centerEnd,
-                            child: Text(
-                              formatCurrencyOrUnknown(
-                                group.totalIncludingVat,
-                                currencyCode: group.currencyCode,
-                              ),
-                              maxLines: 1,
-                              style: AppTypography.numericValue.copyWith(
-                                color: AppColors.primaryNavy,
-                              ),
-                            ),
-                          ),
+                        maxLines: 1,
+                        style: AppTypography.numericValue.copyWith(
+                          color: AppColors.primaryNavy,
                         ),
-                      ],
+                      ),
                     ),
                   ],
                 ),

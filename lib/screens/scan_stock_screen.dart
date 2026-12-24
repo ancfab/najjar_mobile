@@ -1642,66 +1642,64 @@ class _RecentScanCard extends StatelessWidget {
         color: AppColors.surface,
         border: Border(top: BorderSide(color: AppColors.border)),
       ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  context.t('scanStock.recentScanLabel'),
-                  style: AppTypography.label.copyWith(
-                    color: AppColors.grayText,
-                    letterSpacing: 1.1,
-                  ),
+      child: ResponsiveMaxWidth(
+        child: LeadingTrailingRow(
+          leading: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                context.t('scanStock.recentScanLabel'),
+                style: AppTypography.label.copyWith(
+                  color: AppColors.grayText,
+                  letterSpacing: 1.1,
                 ),
-                const SizedBox(height: AppSpacing.xs),
-                if (record == null)
-                  Text(
-                    context.t('scanStock.noRecentScans'),
-                    key: const ValueKey('scan-stock-recent-scan-empty'),
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              if (record == null)
+                Text(
+                  context.t('scanStock.noRecentScans'),
+                  key: const ValueKey('scan-stock-recent-scan-empty'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.cardTitle.copyWith(
+                    color: AppColors.textNavy,
+                  ),
+                )
+              else ...[
+                Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: Text(
+                    _summaryText(record),
+                    key: const ValueKey('scan-stock-recent-scan-summary'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppTypography.cardTitle.copyWith(
                       color: AppColors.textNavy,
                     ),
-                  )
-                else ...[
-                  Directionality(
-                    textDirection: TextDirection.ltr,
-                    child: Text(
-                      _summaryText(record),
-                      key: const ValueKey('scan-stock-recent-scan-summary'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTypography.cardTitle.copyWith(
-                        color: AppColors.textNavy,
-                      ),
-                    ),
                   ),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    '${context.t('scanStock.lastSuccessfulScanLabel')}: '
-                    '${formatCompactLocalTimestamp(record.scannedAt)}',
-                    key: const ValueKey('scan-stock-recent-scan-timestamp'),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTypography.caption,
-                  ),
-                ],
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  '${context.t('scanStock.lastSuccessfulScanLabel')}: '
+                  '${formatCompactLocalTimestamp(record.scannedAt)}',
+                  key: const ValueKey('scan-stock-recent-scan-timestamp'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.caption,
+                ),
               ],
-            ),
+            ],
           ),
-          const SizedBox(width: AppSpacing.sm),
-          TextButton(
+          spacing: AppSpacing.sm,
+          trailing: TextButton(
             onPressed: () => onViewHistory(context),
             child: Text(
               context.t('scanStock.viewHistoryButton'),
               style: const TextStyle(fontWeight: FontWeight.w600),
             ),
           ),
-        ],
+        ),
       ),
     );
   }

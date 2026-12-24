@@ -42,11 +42,14 @@ class PrimaryLoginButton extends StatelessWidget {
                   : Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Text(
-                          context.t('login.loginButton'),
-                          style: AppTypography.buttonText.copyWith(
-                            color: Colors.white,
-                            letterSpacing: 0.5,
+                        Flexible(
+                          child: Text(
+                            context.t('login.loginButton'),
+                            textAlign: TextAlign.center,
+                            style: AppTypography.buttonText.copyWith(
+                              color: Colors.white,
+                              letterSpacing: 0.5,
+                            ),
                           ),
                         ),
                         const SizedBox(width: 8),

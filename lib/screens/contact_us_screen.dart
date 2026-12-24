@@ -212,10 +212,7 @@ class _ContactUsScreenState extends State<ContactUsScreen> {
       if (!mounted) return;
       if (!result.succeeded) {
         _showSnackBar(
-          context.t(
-            'contactUs.whatsappOpenFailed',
-            params: {'number': number},
-          ),
+          context.t('contactUs.whatsappOpenFailed', params: {'number': number}),
         );
       }
     } finally {
@@ -392,12 +389,14 @@ class _ContactUsScreenState extends State<ContactUsScreen> {
               ),
             ),
             const SizedBox(width: 6),
-            Text(
-              context.t('contactUs.backToSupport'),
-              style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textNavy,
+            Flexible(
+              child: Text(
+                context.t('contactUs.backToSupport'),
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textNavy,
+                ),
               ),
             ),
           ],
@@ -426,13 +425,15 @@ class _ContactUsScreenState extends State<ContactUsScreen> {
                 color: AppColors.darkRedBrown,
               ),
               const SizedBox(width: 6),
-              Text(
-                context.t('contactUs.tag'),
-                style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 1.0,
-                  color: AppColors.darkRedBrown,
+              Flexible(
+                child: Text(
+                  context.t('contactUs.tag'),
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.0,
+                    color: AppColors.darkRedBrown,
+                  ),
                 ),
               ),
             ],
@@ -898,13 +899,16 @@ class _ContactUsScreenState extends State<ContactUsScreen> {
                   : Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Text(
-                          context.t('contactUs.sendButton'),
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 15,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 0.5,
+                        Flexible(
+                          child: Text(
+                            context.t('contactUs.sendButton'),
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 15,
+                              fontWeight: FontWeight.bold,
+                              letterSpacing: 0.5,
+                            ),
                           ),
                         ),
                         const SizedBox(width: 8),

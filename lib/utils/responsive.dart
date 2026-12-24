@@ -114,3 +114,47 @@ class CenteredScrollable extends StatelessWidget {
     );
   }
 }
+
+/// A label with a value/pill/button after it, for rows whose two sides can
+/// both be long (narrow phones, large system text, big amounts).
+///
+/// [trailing] keeps its natural size and [leading] takes the rest, exactly
+/// like a plain `Row`, until [trailing] would claim more than
+/// [maxTrailingFraction] of the width. Past that it is scaled down to fit
+/// rather than overflowing or being cut off, so an amount is always shown in
+/// full.
+class LeadingTrailingRow extends StatelessWidget {
+  const LeadingTrailingRow({
+    super.key,
+    required this.leading,
+    required this.trailing,
+    this.spacing = 8,
+    this.maxTrailingFraction = 0.6,
+    this.crossAxisAlignment = CrossAxisAlignment.center,
+  });
+
+  final Widget leading;
+  final Widget trailing;
+  final double spacing;
+  final double maxTrailingFraction;
+  final CrossAxisAlignment crossAxisAlignment;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) => Row(
+        crossAxisAlignment: crossAxisAlignment,
+        children: [
+          Expanded(child: leading),
+          SizedBox(width: spacing),
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: constraints.maxWidth * maxTrailingFraction,
+            ),
+            child: FittedBox(fit: BoxFit.scaleDown, child: trailing),
+          ),
+        ],
+      ),
+    );
+  }
+}

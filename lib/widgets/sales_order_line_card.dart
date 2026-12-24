@@ -6,6 +6,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_shadows.dart';
 import '../theme/app_typography.dart';
 import '../utils/currency.dart';
+import '../utils/responsive.dart';
 
 /// Card summarizing a single [BusinessCentralSalesOrderLine] on the Orders
 /// screen.
@@ -57,27 +58,22 @@ class SalesOrderLineCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
+                LeadingTrailingRow(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        line.documentNo,
-                        style: AppTypography.sectionTitle.copyWith(
-                          color: AppColors.textNavy,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
+                  leading: Text(
+                    line.documentNo,
+                    style: AppTypography.sectionTitle.copyWith(
+                      color: AppColors.textNavy,
                     ),
-                    const SizedBox(width: 8),
-                    _buildPill(
-                      context.t(
-                        'salesOrderLine.lineNumber',
-                        params: {'lineNo': '${line.lineNo}'},
-                      ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  trailing: _buildPill(
+                    context.t(
+                      'salesOrderLine.lineNumber',
+                      params: {'lineNo': '${line.lineNo}'},
                     ),
-                  ],
+                  ),
                 ),
                 const SizedBox(height: 4),
                 Text(

@@ -4,6 +4,7 @@ import '../localization/translations.dart';
 import '../models/credit_utilization_data.dart';
 import '../theme/app_colors.dart';
 import '../utils/currency.dart';
+import '../utils/responsive.dart';
 
 /// Bordered white card showing Available/Used Credit rows, each with a
 /// progress bar derived from [CreditUtilizationData]'s figures (see its
@@ -101,31 +102,23 @@ class _CreditRow extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 13.5,
-                  color: AppColors.grayText,
-                ),
-              ),
+        LeadingTrailingRow(
+          leading: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 13.5, color: AppColors.grayText),
+          ),
+          trailing: Text(
+            formatCurrencyOrUnknown(amount, currencyCode: currencyCode),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: barColor,
             ),
-            const SizedBox(width: 8),
-            Text(
-              formatCurrencyOrUnknown(amount, currencyCode: currencyCode),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-                color: barColor,
-              ),
-            ),
-          ],
+          ),
         ),
         const SizedBox(height: 8),
         ClipRRect(
