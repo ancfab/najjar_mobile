@@ -1179,6 +1179,27 @@ void main() {
     });
 
     group('catalogue suggestions', () {
+      testWidgets('typing alone shows no dropdown and calls no API; only '
+          'searching does', (tester) async {
+        final catalogueSearchService = FakeItemCatalogueSearchService()
+          ..defaultResultBuilder = _singleVariationExactMatch;
+        await _pumpStockScreen(
+          tester,
+          390,
+          catalogueSearchService: catalogueSearchService,
+        );
+
+        await tester.enterText(find.byType(TextField), '2002');
+        await tester.pump(const Duration(seconds: 1));
+        expect(catalogueSearchService.callCount, 0);
+
+        await tester.tap(find.byIcon(Icons.search_rounded));
+        await tester.pumpAndSettle();
+        expect(catalogueSearchService.calls, ['2002']);
+        expect(find.byKey(const ValueKey('variation-2002')), findsOneWidget);
+        expect(find.byIcon(Icons.north_west_rounded), findsNothing);
+      });
+
       testWidgets(
         'selecting a suggestion shows its variations, then selecting a '
         'variation performs the exact stock lookup',

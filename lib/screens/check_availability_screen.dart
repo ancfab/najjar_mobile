@@ -172,15 +172,6 @@ class _CheckAvailabilityScreenState extends State<CheckAvailabilityScreen> {
   /// new search / group selection so a slow response is discarded.
   int _checkAvailabilityGeneration = 0;
 
-  /// Debounce timer for the as-you-type catalogue suggestions.
-  Timer? _suggestDebounce;
-
-  /// Current as-you-type suggestions (best effort; failures never shown).
-  List<AvailabilitySuggestion> _catalogueSuggestions = const [];
-
-  /// Bumped on every debounced suggestion fetch.
-  int _suggestGeneration = 0;
-
   @override
   void initState() {
     super.initState();
@@ -208,20 +199,16 @@ class _CheckAvailabilityScreenState extends State<CheckAvailabilityScreen> {
       _ownedAuthService = owned;
       _authService = owned;
     }
-    _catalogueCodeController.addListener(_onCatalogueCodeChanged);
     unawaited(_loadSessionDetails());
   }
 
   @override
   void dispose() {
-    _suggestDebounce?.cancel();
-    _catalogueCodeController.removeListener(_onCatalogueCodeChanged);
     _catalogueCodeController.dispose();
     // Bumping every generation means an in-flight continuation recognizes
     // itself as stale and never calls setState after dispose.
     _catalogueSearchGeneration++;
     _checkAvailabilityGeneration++;
-    _suggestGeneration++;
     _ownedCheckAvailabilityService?.close();
     _ownedCatalogueSearchService?.close();
     _ownedAuthService?.close();
@@ -274,13 +261,11 @@ class _CheckAvailabilityScreenState extends State<CheckAvailabilityScreen> {
     if (trimmedCode.isEmpty) {
       _catalogueSearchGeneration++;
       _checkAvailabilityGeneration++;
-      _suggestDebounce?.cancel();
       setState(() {
         _catalogueSearchState = _CatalogueSearchUiState.invalidInput;
         _catalogueGroups = const [];
         _selectedCatalogueGroup = null;
         _variationAvailability.clear();
-        _catalogueSuggestions = const [];
       });
       return;
     }
@@ -289,7 +274,6 @@ class _CheckAvailabilityScreenState extends State<CheckAvailabilityScreen> {
     if (_isCatalogueSearching) return;
     _isCatalogueSearching = true;
     _checkAvailabilityGeneration++;
-    _suggestDebounce?.cancel();
     final requestId = ++_catalogueSearchGeneration;
 
     setState(() {
@@ -297,7 +281,6 @@ class _CheckAvailabilityScreenState extends State<CheckAvailabilityScreen> {
       _catalogueGroups = const [];
       _selectedCatalogueGroup = null;
       _variationAvailability.clear();
-      _catalogueSuggestions = const [];
     });
 
     ItemCatalogueSearchResult result;
@@ -423,66 +406,6 @@ class _CheckAvailabilityScreenState extends State<CheckAvailabilityScreen> {
     });
   }
 
-  /// (Re)schedules a debounced catalogue-suggestion fetch as the user types.
-  void _onCatalogueCodeChanged() {
-    final query = _catalogueCodeController.text.trim();
-    _suggestDebounce?.cancel();
-    final resolved = _selectedCatalogueGroup?.commonItemNo.trim().toLowerCase();
-    if (query.length < 2 || query.toLowerCase() == resolved) {
-      if (_catalogueSuggestions.isNotEmpty) {
-        setState(() => _catalogueSuggestions = const []);
-      }
-      return;
-    }
-    _suggestDebounce = Timer(
-      const Duration(milliseconds: 300),
-      () => unawaited(_fetchCatalogueSuggestions(query)),
-    );
-  }
-
-  /// Best-effort as-you-type suggestions; failures clear the dropdown
-  /// silently (the search action still reports real errors).
-  Future<void> _fetchCatalogueSuggestions(String query) async {
-    final generation = ++_suggestGeneration;
-    ItemCatalogueSearchResult result;
-    try {
-      result = await _catalogueSearchService.search(query);
-    } catch (_) {
-      return;
-    }
-    if (!mounted || generation != _suggestGeneration) return;
-    if (_catalogueCodeController.text.trim() != query) return;
-
-    final groups = switch (result) {
-      ItemCatalogueExactMatch(:final group) => [group],
-      ItemCatalogueSuggestions(:final groups) => groups,
-      _ => const <BusinessCentralItemSearchGroup>[],
-    };
-    setState(() {
-      _catalogueSuggestions = [
-        for (final group in groups)
-          AvailabilitySuggestion(
-            code: group.commonItemNo,
-            subtitle: context.t(
-              'home.catalogueVariationCount',
-              params: {'count': '${group.variations.length}'},
-            ),
-          ),
-      ];
-    });
-  }
-
-  void _onSuggestionSelected(AvailabilitySuggestion suggestion) {
-    _suggestDebounce?.cancel();
-    _suggestGeneration++;
-    _catalogueCodeController.text = suggestion.code;
-    _catalogueCodeController.selection = TextSelection.collapsed(
-      offset: suggestion.code.length,
-    );
-    setState(() => _catalogueSuggestions = const []);
-    unawaited(searchFabricAvailabilityByCatalogueCode());
-  }
-
   /// Runs the unchanged exact-`itemNo` stock lookup for one variation (on
   /// its own, or as a "Retry" after a failure) and stores its result per
   /// `itemNo`; other variations are unaffected.
@@ -584,8 +507,6 @@ class _CheckAvailabilityScreenState extends State<CheckAvailabilityScreen> {
         isLoading: _catalogueSearchState == _CatalogueSearchUiState.loading,
         errorText: _catalogueSearchErrorText(),
         resultText: _catalogueSearchResultText(),
-        suggestions: _catalogueSuggestions,
-        onSuggestionSelected: _onSuggestionSelected,
       ),
       bottom: [
         OrderContactBar(
