@@ -36,7 +36,6 @@
     "validationUnavailable": "تعذّر التحقق من جلستك. يرجى التحقق من اتصالك وتسجيل الدخول مرة أخرى."
   },
   "home": {
-    "defaultUserLabel": "مستخدم",
     "unableToLoadDashboard": "تعذّر تحميل بيانات لوحة المعلومات.",
     "unableToRefreshDashboard": "تعذّر تحديث بيانات لوحة المعلومات.",
     "enterCatalogueCodeValidation": "يرجى إدخال رمز الكتالوج.",

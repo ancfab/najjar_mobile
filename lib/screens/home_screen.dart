@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import '../config/demo_config.dart';
 import '../localization/translations.dart';
 import '../models/home_dashboard_data.dart';
-import '../services/auth_service.dart';
 import '../services/business_central_error_mapper.dart';
 import '../services/cached_current_balance_store.dart';
 import '../services/current_balance_data_source.dart';
@@ -88,15 +87,13 @@ class HomeScreen extends StatefulWidget {
     this.lastPaymentSource,
     this.currentBalanceSource,
     this.currentBalanceCache,
-    this.authService,
   });
 
   /// Active Orders / Overdue Invoices metrics seam. Defaults (lazily, in
   /// State) to [ApiHomeDashboardService] — the live Business Central
   /// customer-details endpoint; overridable so tests can inject a fake
   /// instead of a real network call. The owned production default is
-  /// closed on [State.dispose], mirroring [authService]'s
-  /// exact ownership-disposal pattern.
+  /// closed on [State.dispose].
   final HomeDashboardService? dashboardService;
 
   /// Last Payment data seam. Defaults (lazily, in State) to
@@ -123,13 +120,6 @@ class HomeScreen extends StatefulWidget {
   /// supplied. Overridable so tests can inject a fake instead of exercising
   /// real secure storage.
   final CachedCurrentBalanceStore? currentBalanceCache;
-
-  /// Authenticated-username display seam — used only to read the current
-  /// session for [HomeHeader]'s display, never to decide authentication
-  /// (see [AuthService.currentSession]'s doc comment). Left `null` here and
-  /// resolved lazily in [_HomeScreenState.initState], mirroring
-  /// [dashboardService]'s exact ownership-disposal pattern.
-  final AuthService? authService;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -161,23 +151,6 @@ class _HomeScreenState extends State<HomeScreen> {
   /// Last-known Current Balance store — see [HomeScreen.currentBalanceCache].
   late final CachedCurrentBalanceStore _currentBalanceCache =
       widget.currentBalanceCache ?? SecureCachedCurrentBalanceStore();
-
-  /// Authenticated-username display seam actually used by [_loadUsername] —
-  /// resolved in [initState], mirroring [_dashboardService]'s exact
-  /// pattern; see [HomeScreen.authService]'s doc comment for why.
-  late final AuthService _authService;
-
-  /// Set only when this State created its own [AuthService] (no
-  /// [HomeScreen.authService] was injected) — the only instance this screen
-  /// ever closes.
-  AuthService? _ownedAuthService;
-
-  /// The authenticated user's username, loaded from the persisted session
-  /// for display only (see [AuthService.currentSession]'s doc comment) —
-  /// `null` before that load completes or when no session/username could be
-  /// read, in which case [HomeHeader] falls back to a safe generic label
-  /// rather than a fabricated name.
-  String? _username;
 
   int _selectedNavIndex = _navIndexHome;
 
@@ -258,35 +231,13 @@ class _HomeScreenState extends State<HomeScreen> {
     loadHomeDashboardData();
     _loadCurrentBalance();
     _loadLastPayment();
-    final injectedAuthService = widget.authService;
-    if (injectedAuthService != null) {
-      _authService = injectedAuthService;
-    } else {
-      final owned = AuthService.production();
-      _ownedAuthService = owned;
-      _authService = owned;
-    }
-    _loadUsername();
   }
 
   @override
   void dispose() {
-    _ownedAuthService?.close();
     _ownedDashboardService?.close();
     _ownedLastPaymentSource?.close();
     super.dispose();
-  }
-
-  /// Loads the Home header's display username from the currently persisted
-  /// session (display only — never used to decide authentication; see
-  /// [AuthService.currentSession]'s doc comment), mirroring
-  /// `EditProfileScreen._loadIdentity`'s exact pattern. A missing/unreadable
-  /// session leaves [_username] `null`, which [HomeHeader] renders as a safe
-  /// generic label rather than a fabricated name.
-  Future<void> _loadUsername() async {
-    final session = await _authService.currentSession();
-    if (!mounted) return;
-    setState(() => _username = session?.username);
   }
 
   /// Loads the Active Orders / Overdue Invoices metrics live from the
@@ -611,10 +562,7 @@ class _HomeScreenState extends State<HomeScreen> {
         bottom: false,
         child: Column(
           children: [
-            HomeHeader(
-              userName: _username ?? context.t('home.defaultUserLabel'),
-              onAvatarTap: _openProfile,
-            ),
+            HomeHeader(onAvatarTap: _openProfile),
             Expanded(
               child: RefreshIndicator(
                 onRefresh: refreshHomeDashboardData,

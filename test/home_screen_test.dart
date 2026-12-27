@@ -6,9 +6,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
 
-import 'package:anc_fabrics/models/auth/auth_session.dart';
 import 'package:anc_fabrics/models/cached_current_balance.dart';
 import 'package:anc_fabrics/screens/account_balance_screen.dart';
 import 'package:anc_fabrics/screens/edit_profile_screen.dart';
@@ -16,8 +14,6 @@ import 'package:anc_fabrics/screens/home_screen.dart';
 import 'package:anc_fabrics/screens/orders_screen.dart';
 import 'package:anc_fabrics/screens/scan_stock_screen.dart';
 import 'package:anc_fabrics/screens/check_availability_screen.dart';
-import 'package:anc_fabrics/services/anc_api_client.dart';
-import 'package:anc_fabrics/services/auth_service.dart';
 import 'package:anc_fabrics/services/business_central_error_mapper.dart';
 import 'package:anc_fabrics/services/cached_current_balance_store.dart';
 import 'package:anc_fabrics/services/current_balance_data_source.dart';
@@ -33,45 +29,10 @@ import 'package:anc_fabrics/widgets/last_payment_card.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:anc_fabrics/localization/app_translations_delegate.dart';
 
-import 'helpers/fake_auth_session_store.dart';
 import 'helpers/fake_cached_current_balance_store.dart';
 import 'helpers/fake_current_balance_data_source.dart';
 import 'helpers/fake_home_dashboard_service.dart';
 import 'helpers/fake_last_payment_data_source.dart';
-
-const _syntheticToken = 'synthetic-id|synthetic-secret';
-
-/// An http.Client that fails the test if it is ever called — Home screen's
-/// username load only ever calls [AuthService.currentSession] (a local
-/// secure-storage read), never the network, so any real HTTP attempt here
-/// indicates a bug.
-class _ShouldNeverBeCalledHttpClient extends http.BaseClient {
-  @override
-  Future<http.StreamedResponse> send(http.BaseRequest request) {
-    throw StateError(
-      'AuthService must not call the ANC API from HomeScreen — only '
-      'currentSession (a local secure-storage read) is used here.',
-    );
-  }
-
-  @override
-  void close() {}
-}
-
-/// Builds a real [AuthService] over a [FakeAuthSessionStore] seeded with
-/// [session] (or left empty when `null`, simulating no persisted session) —
-/// the same real-service-over-fake-transport pattern used throughout
-/// edit_profile_screen_test.dart, so HomeScreen's real
-/// `AuthService.currentSession` call is exercised for real rather than
-/// re-implemented as a parallel fake.
-AuthService _authServiceFor({AuthSession? session}) {
-  final store = FakeAuthSessionStore();
-  if (session != null) store.seed(session);
-  return AuthService(
-    apiClient: AncApiClient(httpClient: _ShouldNeverBeCalledHttpClient()),
-    sessionStore: store,
-  );
-}
 
 /// A canned [LastPaymentSummary] (negative `amount`, matching the confirmed
 /// `customer_details.lastPaymentAmount` contract's sign convention), used
@@ -111,7 +72,6 @@ Future<void> _pumpHomeScreen(
   LastPaymentDataSource? lastPaymentSource,
   CurrentBalanceDataSource? currentBalanceSource,
   CachedCurrentBalanceStore? currentBalanceCache,
-  AuthService? authService,
   HomeDashboardService? dashboardService,
 }) async {
   tester.view.physicalSize = Size(width, 800);
@@ -141,7 +101,6 @@ Future<void> _pumpHomeScreen(
         // the live figure) exactly as it was.
         currentBalanceCache:
             currentBalanceCache ?? FakeCachedCurrentBalanceStore(),
-        authService: authService ?? _authServiceFor(),
         // Defaults to a fake — the live ApiHomeDashboardService default
         // would make a real network call in this widget-test sandbox.
         dashboardService: dashboardService ?? FakeHomeDashboardService(),
@@ -188,7 +147,6 @@ Future<void> _pumpHomeScreenWithoutSettling(
             FakeCurrentBalanceDataSource(amount: _sampleCurrentBalance),
         currentBalanceCache:
             currentBalanceCache ?? FakeCachedCurrentBalanceStore(),
-        authService: _authServiceFor(),
         dashboardService: FakeHomeDashboardService(),
       ),
     ),
@@ -707,7 +665,6 @@ void main() {
               ),
               currentBalanceSource: source,
               currentBalanceCache: FakeCachedCurrentBalanceStore(),
-              authService: _authServiceFor(),
               dashboardService: FakeHomeDashboardService(),
             ),
           ),
@@ -1039,23 +996,12 @@ void main() {
     );
 
     testWidgets(
-      'Regression: Account Balance shows the ledger Currency_Code, never '
-      'the login country region — a login country of AE with a ledger '
-      'Currency_Code of USD must render USD, not AED',
+      'Regression: Account Balance shows the ledger Currency_Code (USD), '
+      'never a currency guessed from a region (AED)',
       (tester) async {
-        const sessionWithAeCountry = AuthSession(
-          token: 'synthetic-id|synthetic-secret',
-          userId: 7,
-          username: 'sample.user',
-          phone: '+9715xxxxxxxx',
-          country: 'AE',
-          clientId: 'ANCNAJJAR',
-          mustChangePassword: false,
-        );
         await _pumpHomeScreen(
           tester,
           390,
-          authService: _authServiceFor(session: sessionWithAeCountry),
           currentBalanceSource: FakeCurrentBalanceDataSource(
             amount: const CurrentBalanceAmount(
               amount: 36711.73,
@@ -1374,59 +1320,17 @@ void main() {
     });
   });
 
-  group('Home header username', () {
-    AuthSession sessionWithUsername(String username) => AuthSession(
-      token: _syntheticToken,
-      userId: 7,
-      username: username,
-      phone: '+96890000000',
-      country: 'OM',
-      clientId: 'ANCNAJJAR',
-      bcCustomerNo: 'SAMPLE-0001',
-      mustChangePassword: false,
+  testWidgets('The header shows no username, and its avatar opens Profile', (
+    tester,
+  ) async {
+    await _pumpHomeScreen(tester, 390);
+
+    expect(
+      find.descendant(of: find.byType(HomeHeader), matching: find.byType(Text)),
+      findsNothing,
     );
-
-    testWidgets(
-      'Shows the authenticated username from the persisted session, never '
-      'the mock name',
-      (tester) async {
-        await _pumpHomeScreen(
-          tester,
-          390,
-          authService: _authServiceFor(session: sessionWithUsername('rasha')),
-        );
-
-        expect(find.widgetWithText(HomeHeader, 'rasha'), findsOneWidget);
-        expect(find.text('Alex Sterling'), findsNothing);
-      },
-    );
-
-    testWidgets('A different authenticated username changes the header', (
-      tester,
-    ) async {
-      await _pumpHomeScreen(
-        tester,
-        390,
-        authService: _authServiceFor(session: sessionWithUsername('nour')),
-      );
-
-      expect(find.widgetWithText(HomeHeader, 'nour'), findsOneWidget);
-      expect(find.widgetWithText(HomeHeader, 'rasha'), findsNothing);
-    });
-
-    testWidgets(
-      'Falls back to a safe generic label — never "Alex Sterling" — when no '
-      'session is persisted',
-      (tester) async {
-        await _pumpHomeScreen(
-          tester,
-          390,
-          authService: _authServiceFor(session: null),
-        );
-
-        expect(find.widgetWithText(HomeHeader, 'User'), findsOneWidget);
-        expect(find.text('Alex Sterling'), findsNothing);
-      },
-    );
+    await tester.tap(find.byKey(const ValueKey('home-header-avatar')));
+    await _pumpRouteTransition(tester);
+    expect(find.byType(EditProfileScreen), findsOneWidget);
   });
 }

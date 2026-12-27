@@ -30,12 +30,7 @@ void main() {
           GlobalWidgetsLocalizations.delegate,
           GlobalCupertinoLocalizations.delegate,
         ],
-        home: Scaffold(
-          body: HomeHeader(
-            userName: 'Alex Sterling',
-            avatarController: avatarController,
-          ),
-        ),
+        home: Scaffold(body: HomeHeader(avatarController: avatarController)),
       ),
     );
     await tester.pump();
@@ -59,12 +54,7 @@ void main() {
             GlobalWidgetsLocalizations.delegate,
             GlobalCupertinoLocalizations.delegate,
           ],
-          home: Scaffold(
-            body: HomeHeader(
-              userName: 'Alex Sterling',
-              avatarController: avatarController,
-            ),
-          ),
+          home: Scaffold(body: HomeHeader(avatarController: avatarController)),
         ),
       );
       await tester.pump();
@@ -87,13 +77,20 @@ void main() {
     },
   );
 
-  testWidgets(
-    'Logo and language button form a compact group with a fixed gap and no '
-    'expanding spacer between them',
-    (tester) async {
-      final avatarController = CurrentUserAvatarController();
+  for (final (language, width) in [
+    ('en', 320.0),
+    ('en', 390.0),
+    ('ar', 390.0),
+    ('en', 1024.0),
+  ]) {
+    testWidgets('The logo is centred between the avatar and the language '
+        'button ($language, ${width.toInt()}px)', (tester) async {
+      tester.view.physicalSize = Size(width, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
       await tester.pumpWidget(
         MaterialApp(
+          locale: Locale(language),
           supportedLocales: const [Locale('en'), Locale('ar'), Locale('fr')],
           localizationsDelegates: const [
             AppTranslationsDelegate(),
@@ -102,43 +99,30 @@ void main() {
             GlobalCupertinoLocalizations.delegate,
           ],
           home: Scaffold(
-            body: HomeHeader(
-              userName: 'Alex Sterling',
-              avatarController: avatarController,
-            ),
+            body: HomeHeader(avatarController: CurrentUserAvatarController()),
           ),
         ),
       );
       await tester.pump();
 
       final logo = find.byKey(const ValueKey('home-header-logo'));
-      final language = find.byKey(
-        const ValueKey('home-header-language-button'),
+      final avatar = tester.getCenter(
+        find.byKey(const ValueKey('home-header-avatar')),
       );
-      // The settings gear is gone: it only ever showed a "coming soon"
-      // message, so the brand mark is now the header's right-hand anchor.
-      expect(
-        find.byKey(const ValueKey('home-header-settings-button')),
-        findsNothing,
+      final button = tester.getCenter(
+        find.byKey(const ValueKey('home-header-language-button')),
       );
+      expect(tester.getCenter(logo).dx, closeTo(width / 2, 0.5));
+      expect(tester.getSize(logo).height, inInclusiveRange(30, 40));
       expect(find.byIcon(Icons.settings_outlined), findsNothing);
+      final isRtl = language == 'ar';
+      expect(avatar.dx < width / 2, !isRtl);
+      expect(button.dx > width / 2, !isRtl);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
-      // The logo keeps its aspect ratio (no explicit width forced on it)
-      // and still clears the header's 68px minHeight.
-      final logoSize = tester.getSize(logo);
-      expect(logoSize.height, inInclusiveRange(30, 40));
-      expect(logoSize.height, lessThan(68));
-
-      final logoRight = tester.getTopRight(logo).dx;
-      final languageLeft = tester.getTopLeft(language).dx;
-
-      // One fixed, modest gap — never an expanding spacer that would push
-      // the two apart across the header.
-      expect(languageLeft - logoRight, closeTo(12, 0.5));
-    },
-  );
-
-  testWidgets('Right-side action group does not overflow on a narrow phone '
+  testWidgets('The header does not overflow on a narrow phone '
       'width', (tester) async {
     final avatarController = CurrentUserAvatarController();
     tester.view.physicalSize = const Size(320, 640);
@@ -155,12 +139,7 @@ void main() {
           GlobalWidgetsLocalizations.delegate,
           GlobalCupertinoLocalizations.delegate,
         ],
-        home: Scaffold(
-          body: HomeHeader(
-            userName: 'Alex Sterling Longer Name For Testing',
-            avatarController: avatarController,
-          ),
-        ),
+        home: Scaffold(body: HomeHeader(avatarController: avatarController)),
       ),
     );
     await tester.pump();

@@ -36,7 +36,6 @@
     "validationUnavailable": "We could not verify your session. Please check your connection and sign in again."
   },
   "home": {
-    "defaultUserLabel": "User",
     "unableToLoadDashboard": "Unable to load dashboard data.",
     "unableToRefreshDashboard": "Unable to refresh dashboard data.",
     "enterCatalogueCodeValidation": "Please enter a catalogue code.",

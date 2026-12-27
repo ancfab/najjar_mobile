@@ -36,7 +36,6 @@
     "validationUnavailable": "Nous n'avons pas pu vérifier votre session. Veuillez vérifier votre connexion et vous reconnecter."
   },
   "home": {
-    "defaultUserLabel": "Utilisateur",
     "unableToLoadDashboard": "Impossible de charger les données du tableau de bord.",
     "unableToRefreshDashboard": "Impossible d'actualiser les données du tableau de bord.",
     "enterCatalogueCodeValidation": "Veuillez saisir un code du catalogue.",

@@ -169,7 +169,6 @@ void main() {
               ),
             ),
             currentBalanceCache: FakeCachedCurrentBalanceStore(),
-            authService: _authServiceForLayoutCheck(),
             dashboardService: FakeHomeDashboardService(),
           ),
         ),

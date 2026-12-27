@@ -1,21 +1,16 @@
 import 'package:flutter/material.dart';
 
+import '../localization/translations.dart';
 import '../services/current_user_avatar_controller.dart';
 import '../theme/app_colors.dart';
-import '../theme/app_typography.dart';
 import 'language_popup_menu.dart';
 
+/// Home's top bar: the profile picture, the ANC mark centred in the bar, and
+/// the language button.
 class HomeHeader extends StatelessWidget {
-  const HomeHeader({
-    super.key,
-    required this.userName,
-    this.onAvatarTap,
-    this.avatarController,
-  });
+  const HomeHeader({super.key, this.onAvatarTap, this.avatarController});
 
-  final String userName;
-
-  /// Called when the avatar/name area is tapped. Typically navigates to
+  /// Called when the avatar is tapped. Typically navigates to
   /// the Profile screen.
   final VoidCallback? onAvatarTap;
 
@@ -25,12 +20,8 @@ class HomeHeader extends StatelessWidget {
   /// across test cases.
   final CurrentUserAvatarController? avatarController;
 
-  /// Gap between the logo and the language button in the right-side action
-  /// group.
-  static const double _actionGroupGap = 12;
-
   /// Logo height. The mark is wider than it is tall, so this reads as a
-  /// compact brand anchor beside the language button rather than a banner,
+  /// compact brand mark rather than a banner,
   /// and clears the header's existing minHeight of 68.
   static const double _logoHeight = 34;
 
@@ -44,68 +35,64 @@ class HomeHeader extends StatelessWidget {
         color: AppColors.surface,
         border: Border(bottom: BorderSide(color: AppColors.border)),
       ),
+      // Equal flexible sides keep the logo at the bar's true centre
+      // whatever the widths of the avatar and the language button.
       child: Row(
         children: [
           Expanded(
-            flex: 3,
-            child: InkWell(
-              onTap: onAvatarTap,
-              borderRadius: BorderRadius.circular(8),
-              child: Row(
-                children: [
-                  ListenableBuilder(
-                    listenable: controller,
-                    builder: (context, _) {
-                      final image = controller.imageProvider;
-                      return CircleAvatar(
-                        radius: 18,
-                        backgroundColor: AppColors.background,
-                        backgroundImage: image,
-                        child: image == null
-                            ? const Icon(
-                                Icons.person,
-                                color: AppColors.grayText,
-                                size: 20,
-                              )
-                            : null,
-                      );
-                    },
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      userName,
-                      style: AppTypography.pageTitle.copyWith(
-                        color: AppColors.textNavy,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Semantics(
+                button: true,
+                label: context.t('nav.profile'),
+                child: InkWell(
+                  key: const ValueKey('home-header-avatar'),
+                  onTap: onAvatarTap,
+                  customBorder: const CircleBorder(),
+                  // Pads the 36px avatar out to a 48px touch target.
+                  child: Padding(
+                    padding: const EdgeInsets.all(6),
+                    child: ListenableBuilder(
+                      listenable: controller,
+                      builder: (context, _) {
+                        final image = controller.imageProvider;
+                        return CircleAvatar(
+                          radius: 18,
+                          backgroundColor: AppColors.background,
+                          backgroundImage: image,
+                          child: image == null
+                              ? const Icon(
+                                  Icons.person,
+                                  color: AppColors.grayText,
+                                  size: 20,
+                                )
+                              : null,
+                        );
+                      },
                     ),
                   ),
-                ],
+                ),
               ),
             ),
           ),
-          const SizedBox(width: 8),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SizedBox(
-                key: const ValueKey('home-header-logo'),
-                height: _logoHeight,
-                child: Image.asset(
-                  // The mark on transparency — the full logo file carries
-                  // its own opaque backdrop, which read as a pale panel
-                  // sitting on the header.
-                  'assets/logo/anc_mark.png',
-                  fit: BoxFit.contain,
-                ),
-              ),
-              const SizedBox(width: _actionGroupGap),
-              LanguagePopupMenuButton(
+          SizedBox(
+            key: const ValueKey('home-header-logo'),
+            height: _logoHeight,
+            child: Image.asset(
+              // The mark on transparency — the full logo file carries its
+              // own opaque backdrop, which read as a pale panel sitting on
+              // the header.
+              'assets/logo/anc_mark.png',
+              fit: BoxFit.contain,
+            ),
+          ),
+          Expanded(
+            child: Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: LanguagePopupMenuButton(
                 key: const ValueKey('home-header-language-button'),
               ),
-            ],
+            ),
           ),
         ],
       ),

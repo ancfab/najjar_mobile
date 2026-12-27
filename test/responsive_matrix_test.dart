@@ -263,7 +263,6 @@ final _pages = <_PageCase>[
         ),
       ),
       currentBalanceCache: FakeCachedCurrentBalanceStore(),
-      authService: _auth(),
       dashboardService: FakeHomeDashboardService(
         data: const HomeDashboardData(
           activeOrdersCount: '1,234',
