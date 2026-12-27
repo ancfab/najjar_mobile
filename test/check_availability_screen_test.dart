@@ -162,6 +162,7 @@ Future<void> _pumpStockScreen(
   SupportRegionService regionService = const SupportRegionService(),
   Locale locale = const Locale('en'),
   double height = 800,
+  bool swipeToCheckEnabled = true,
 }) async {
   tester.view.physicalSize = Size(width, height);
   tester.view.devicePixelRatio = 1.0;
@@ -187,6 +188,7 @@ Future<void> _pumpStockScreen(
         regionService: regionService,
         phoneLauncher: phoneLauncher ?? const PhoneLauncher(),
         whatsAppLauncher: whatsAppLauncher ?? const WhatsAppLauncher(),
+        swipeToCheckEnabled: swipeToCheckEnabled,
       ),
     ),
   );
@@ -1869,6 +1871,51 @@ void main() {
       expect(find.byType(ScanStockScreen), findsOneWidget);
     });
   });
+
+  for (final locale in const [Locale('en'), Locale('ar')]) {
+    testWidgets('by default the list has no swipe message, arrows or pull; '
+        'the message is at the top of the variation page ($locale)', (
+      tester,
+    ) async {
+      expect(const CheckAvailabilityScreen().swipeToCheckEnabled, isFalse);
+      final stock = FakeStockLookupService();
+      await _pumpStockScreen(
+        tester,
+        390,
+        catalogueSearchService: FakeItemCatalogueSearchService()
+          ..defaultResultBuilder = _singleVariationExactMatch,
+        checkAvailabilityService: stock,
+        locale: locale,
+        swipeToCheckEnabled: false,
+      );
+      await tester.enterText(find.byType(TextField), '200201');
+      await tester.tap(find.byIcon(Icons.search_rounded).first);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SwipeToCheckHint), findsNothing);
+      expect(find.byType(SwipeToCheckArrows), findsNothing);
+      await _swipeToCheck(tester, '200201');
+      await _swipeToCheck(tester, '200201', dx: -160);
+      expect(stock.calls, isEmpty);
+
+      await tester.tap(find.byKey(const ValueKey('variation-200201')));
+      await tester.pumpAndSettle();
+      final hint = find.byType(SwipeToCheckHint);
+      expect(hint, findsOneWidget);
+      expect(
+        tester.getBottomLeft(hint).dy,
+        lessThan(
+          tester
+              .getTopLeft(
+                find.byKey(const ValueKey('variation-detail-item-no')),
+              )
+              .dy,
+        ),
+      );
+      // The page still checks stock by itself.
+      expect(stock.calls, ['200201']);
+    });
+  }
 
   group('Call orders / WhatsApp', () {
     /// The bar lives on the variation page only, so open one from the list.

@@ -307,14 +307,7 @@ final _pages = <_PageCase>[
       await tester.tap(find.byIcon(Icons.search_rounded));
       await _settle(tester);
       final row = find.byKey(const ValueKey('variation-$_fabricCode-0'));
-      final isRtl = Directionality.of(tester.element(row)) == TextDirection.rtl;
-      await tester.drag(row, Offset(isRtl ? -160 : 160, 0));
-      await _settle(tester);
-      // One checked row with its badge, above rows still to be swiped.
-      expect(
-        find.byKey(const ValueKey('variation-status-available')),
-        findsOneWidget,
-      );
+      expect(row, findsOneWidget);
     },
   ),
   _PageCase(

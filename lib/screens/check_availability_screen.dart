@@ -79,6 +79,7 @@ class CheckAvailabilityScreen extends StatefulWidget {
     this.regionService = const SupportRegionService(),
     this.phoneLauncher = const PhoneLauncher(),
     this.whatsAppLauncher = const WhatsAppLauncher(),
+    this.swipeToCheckEnabled = false,
   });
 
   /// Per-variation stock-lookup seam — the same shared [StockLookupService]
@@ -106,6 +107,11 @@ class CheckAvailabilityScreen extends StatefulWidget {
 
   final PhoneLauncher phoneLauncher;
   final WhatsAppLauncher whatsAppLauncher;
+
+  /// Whether a row of the list can be pulled to check its stock, with the
+  /// message explaining it. Off for now: the message is on the variation
+  /// page instead. Set to true to bring both back here.
+  final bool swipeToCheckEnabled;
 
   @override
   State<CheckAvailabilityScreen> createState() =>
@@ -680,7 +686,8 @@ class _CheckAvailabilityScreenState extends State<CheckAvailabilityScreen> {
             ),
           ),
         ),
-      if (variations.any((v) => !_checkedVariations.contains(v.itemNo)))
+      if (widget.swipeToCheckEnabled &&
+          variations.any((v) => !_checkedVariations.contains(v.itemNo)))
         const Padding(
           padding: EdgeInsets.only(top: 16, bottom: 6),
           child: SwipeToCheckHint(key: ValueKey('stock-swipe-hint')),
@@ -695,6 +702,7 @@ class _CheckAvailabilityScreenState extends State<CheckAvailabilityScreen> {
               key: ValueKey('variation-${variations[i].itemNo}'),
               commonItemNo: selectedGroup.commonItemNo,
               variation: variations[i],
+              swipeEnabled: widget.swipeToCheckEnabled,
               availability: _checkedVariations.contains(variations[i].itemNo)
                   ? _variationAvailability[variations[i].itemNo]
                   : null,
@@ -1114,6 +1122,7 @@ class _VariationBlock extends StatelessWidget {
     super.key,
     required this.commonItemNo,
     required this.variation,
+    required this.swipeEnabled,
     required this.availability,
     required this.onCheck,
     required this.onOpen,
@@ -1121,6 +1130,7 @@ class _VariationBlock extends StatelessWidget {
 
   final String commonItemNo;
   final BusinessCentralItemVariation variation;
+  final bool swipeEnabled;
   final _VariationAvailability? availability;
   final VoidCallback onCheck;
   final VoidCallback onOpen;
@@ -1139,13 +1149,15 @@ class _VariationBlock extends StatelessWidget {
     final state = entry?.state;
     final result = entry?.result;
 
-    final Widget trailing;
+    final Widget? trailing;
     Widget? belowLine;
 
     if (entry == null || state == _CheckAvailabilityUiState.idle) {
-      trailing = SwipeToCheckArrows(
-        key: ValueKey('variation-swipe-${variation.itemNo}'),
-      );
+      trailing = swipeEnabled
+          ? SwipeToCheckArrows(
+              key: ValueKey('variation-swipe-${variation.itemNo}'),
+            )
+          : null;
     } else if (state == _CheckAvailabilityUiState.loading) {
       trailing = SizedBox(
         key: ValueKey('variation-checking-${variation.itemNo}'),
@@ -1196,7 +1208,7 @@ class _VariationBlock extends StatelessWidget {
     }
 
     return SwipeToCheck(
-      enabled: entry == null,
+      enabled: swipeEnabled && entry == null,
       onCheck: onCheck,
       child: InkWell(
         onTap: onOpen,
@@ -1235,17 +1247,18 @@ class _VariationBlock extends StatelessWidget {
                       ],
                     ),
                   ),
-
-                  const SizedBox(width: 12),
-                  Flexible(
-                    child: Padding(
-                      padding: const EdgeInsets.only(top: 6),
-                      child: Align(
-                        alignment: AlignmentDirectional.topEnd,
-                        child: trailing,
+                  if (trailing != null) ...[
+                    const SizedBox(width: 12),
+                    Flexible(
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Align(
+                          alignment: AlignmentDirectional.topEnd,
+                          child: trailing,
+                        ),
                       ),
                     ),
-                  ),
+                  ],
                 ],
               ),
               const SizedBox(height: 8),

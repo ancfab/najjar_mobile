@@ -14,6 +14,7 @@ import '../utils/date_time_format.dart';
 import '../utils/responsive.dart';
 import '../widgets/custom_bottom_nav.dart';
 import '../widgets/stock_availability_widgets.dart';
+import '../widgets/swipe_to_check.dart';
 
 /// Lookup lifecycle for [VariationDetailScreen].
 enum _DetailLookupState {
@@ -201,6 +202,8 @@ class _VariationDetailScreenState extends State<VariationDetailScreen> {
                 //   minHeight: 200,
                 // ),
                 // const SizedBox(height: 20),
+                const SwipeToCheckHint(key: ValueKey('stock-swipe-hint')),
+                const SizedBox(height: 20),
                 _buildIdentity(context),
                 const SizedBox(height: 18),
                 _buildAvailabilityCard(context),
