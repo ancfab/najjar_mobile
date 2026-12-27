@@ -320,6 +320,26 @@ final _pages = <_PageCase>[
     ),
   ),
   _PageCase(
+    'Variation Detail (checked)',
+    () => VariationDetailScreen(
+      variation: _variation(0),
+      commonItemNo: '1038',
+      stockLookupService: _stock(),
+      initials: 'AN',
+    ),
+    prepare: (tester) async {
+      final fabric = find.byKey(const ValueKey('variation-detail-swipe'));
+      final isRtl =
+          Directionality.of(tester.element(fabric)) == TextDirection.rtl;
+      await tester.drag(fabric, Offset(isRtl ? -160 : 160, 0));
+      await _settle(tester);
+      expect(
+        find.byKey(const ValueKey('variation-detail-availability-card')),
+        findsOneWidget,
+      );
+    },
+  ),
+  _PageCase(
     'Variation Detail (similar fabrics)',
     () => CheckAvailabilityScreen(
       catalogueSearchService: FakeItemCatalogueSearchService()

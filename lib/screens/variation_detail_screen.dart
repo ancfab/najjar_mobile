@@ -18,6 +18,8 @@ import '../widgets/swipe_to_check.dart';
 
 /// Lookup lifecycle for [VariationDetailScreen].
 enum _DetailLookupState {
+  /// Nothing looked up yet: the user has still to pull the variation.
+  idle,
   loading,
   success,
   notFound,
@@ -28,8 +30,9 @@ enum _DetailLookupState {
 /// Variation detail (Stock tab), in the approved design.
 ///
 /// Shows only real data: the variation's exact `itemNo`, catalogue
-/// (`commonItemNo`), description and unit from the catalogue search, plus a
-/// fresh exact-`itemNo` lookup through the shared [StockLookupService]:
+/// (`commonItemNo`), description and unit from the catalogue search, plus,
+/// once the user pulls the variation (see [SwipeToCheck]), a fresh
+/// exact-`itemNo` lookup through the shared [StockLookupService]:
 /// the combined status badge, each location with its own real remaining
 /// quantity and status (never summed across locations — CLAUDE.md §10;
 /// showing quantities is a product decision of 2026-12-23), how many
@@ -78,18 +81,12 @@ class VariationDetailScreen extends StatefulWidget {
 }
 
 class _VariationDetailScreenState extends State<VariationDetailScreen> {
-  _DetailLookupState _state = _DetailLookupState.loading;
+  _DetailLookupState _state = _DetailLookupState.idle;
   StockLookupResult? _result;
 
   /// Bumped per lookup so a stale response (or one landing after dispose)
   /// is discarded.
   int _generation = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    unawaited(_lookup());
-  }
 
   @override
   void dispose() {
@@ -131,7 +128,8 @@ class _VariationDetailScreenState extends State<VariationDetailScreen> {
     });
   }
 
-  /// The resolved combined level, or `null` while loading/failed.
+  /// The resolved combined level, or `null` before a lookup and while
+  /// loading/failed.
   StockAvailabilityLevel? get _level => switch (_state) {
     _DetailLookupState.success =>
       (_result as StockLookupSuccess).combinedAvailabilityLevel,
@@ -161,6 +159,7 @@ class _VariationDetailScreenState extends State<VariationDetailScreen> {
   Widget build(BuildContext context) {
     final variation = widget.variation;
     final similarFabricsBuilder = widget.similarFabricsBuilder;
+    final isIdle = _state == _DetailLookupState.idle;
     return StockSheetScaffold(
       title: context.t(
         'stockCheck.detailTitle',
@@ -202,11 +201,21 @@ class _VariationDetailScreenState extends State<VariationDetailScreen> {
                 //   minHeight: 200,
                 // ),
                 // const SizedBox(height: 20),
-                const SwipeToCheckHint(key: ValueKey('stock-swipe-hint')),
-                const SizedBox(height: 20),
-                _buildIdentity(context),
-                const SizedBox(height: 18),
-                _buildAvailabilityCard(context),
+                if (isIdle) ...[
+                  const SwipeToCheckHint(key: ValueKey('stock-swipe-hint')),
+                  const SizedBox(height: 20),
+                ],
+                SwipeToCheck(
+                  // Keyed so it springs back while the message above it goes.
+                  key: const ValueKey('variation-detail-swipe'),
+                  enabled: isIdle,
+                  onCheck: () => unawaited(_lookup()),
+                  child: _buildIdentity(context),
+                ),
+                if (!isIdle) ...[
+                  const SizedBox(height: 18),
+                  _buildAvailabilityCard(context),
+                ],
                 if (similarFabricsBuilder != null) ...[
                   const SizedBox(height: 24),
                   StockSectionTitle(
@@ -273,6 +282,13 @@ class _VariationDetailScreenState extends State<VariationDetailScreen> {
               ),
             ),
             const SizedBox(width: 12),
+            if (_state == _DetailLookupState.idle)
+              const Padding(
+                padding: EdgeInsets.only(top: 10),
+                child: SwipeToCheckArrows(
+                  key: ValueKey('variation-detail-swipe-arrows'),
+                ),
+              ),
             if (level != null)
               Flexible(
                 child: KeyedSubtree(
@@ -322,6 +338,8 @@ class _VariationDetailScreenState extends State<VariationDetailScreen> {
 
   Widget _buildAvailabilityCard(BuildContext context) {
     switch (_state) {
+      case _DetailLookupState.idle:
+        return const SizedBox.shrink();
       case _DetailLookupState.loading:
         return _AvailabilityShell(
           key: const ValueKey('variation-detail-loading'),

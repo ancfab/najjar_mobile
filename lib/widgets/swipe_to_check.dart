@@ -151,6 +151,8 @@ class _SwipeToCheckState extends State<SwipeToCheck>
             }
           : null,
       child: GestureDetector(
+        // The gaps between the texts can be pulled too.
+        behavior: HitTestBehavior.opaque,
         onHorizontalDragUpdate: enabled ? _onDragUpdate : null,
         onHorizontalDragEnd: enabled ? (_) => _release(check: true) : null,
         onHorizontalDragCancel: enabled ? () => _release(check: false) : null,

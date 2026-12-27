@@ -109,6 +109,15 @@ Future<void> _swipeToCheck(
   await tester.pumpAndSettle();
 }
 
+/// Pulls the open variation page's fabric far enough to check its stock.
+Future<void> _swipeOnDetail(WidgetTester tester, {double dx = 160}) async {
+  await tester.drag(
+    find.byKey(const ValueKey('variation-detail-swipe')),
+    Offset(dx, 0),
+  );
+  await tester.pumpAndSettle();
+}
+
 /// Swipes every row that has not been checked yet.
 Future<void> _swipeAll(WidgetTester tester, {double dx = 160}) async {
   final itemNos = [
@@ -885,14 +894,14 @@ void main() {
         await tester.tap(find.byKey(const ValueKey('variation-1012A01')));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 500));
-        // The page's own lookup, plus three of its four siblings.
-        expect(service.callCount, 4);
+        // Three of its four siblings; the page waits for its own pull.
+        expect(service.callCount, 3);
 
         gate.complete();
         await tester.pumpAndSettle();
         expect(
           service.calls,
-          unorderedEquals([for (var i = 1; i <= 5; i++) '1012A0$i']),
+          unorderedEquals([for (var i = 2; i <= 5; i++) '1012A0$i']),
         );
 
         await tester.tap(find.byKey(const ValueKey('stock-header-back')));
@@ -1767,6 +1776,7 @@ void main() {
 
         expect(find.byType(VariationDetailScreen), findsOneWidget);
         expect(find.text('Variation 200209'), findsOneWidget);
+        await _swipeOnDetail(tester);
         expect(service.calls.last, '200209');
       });
 
@@ -1912,7 +1922,29 @@ void main() {
               .dy,
         ),
       );
-      // The page still checks stock by itself.
+      // Nothing is checked until the fabric is pulled in the reading
+      // direction, far enough.
+      final sign = locale.languageCode == 'ar' ? -1.0 : 1.0;
+      final arrows = find.byKey(
+        const ValueKey('variation-detail-swipe-arrows'),
+      );
+      expect(arrows, findsOneWidget);
+      await _swipeOnDetail(tester, dx: 60 * sign);
+      await _swipeOnDetail(tester, dx: -160 * sign);
+      expect(stock.calls, isEmpty);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+
+      await _swipeOnDetail(tester, dx: 160 * sign);
+      expect(stock.calls, ['200201']);
+      expect(
+        find.byKey(const ValueKey('variation-detail-availability-card')),
+        findsOneWidget,
+      );
+      // The message and arrows have done their job, and a second pull does
+      // not ask again.
+      expect(hint, findsNothing);
+      expect(arrows, findsNothing);
+      await _swipeOnDetail(tester, dx: 160 * sign);
       expect(stock.calls, ['200201']);
     });
   }
@@ -2059,11 +2091,16 @@ void main() {
       await tester.pump();
       await tester.tap(block);
       await tester.pumpAndSettle();
+      expect(stockLookupService.calls, isEmpty);
+      await _swipeOnDetail(
+        tester,
+        dx: locale.languageCode == 'ar' ? -160 : 160,
+      );
       return stockLookupService;
     }
 
     testWidgets(
-      'opens with a fresh exact-itemNo lookup and shows each location\'s own '
+      'a pull runs a fresh exact-itemNo lookup and shows each location\'s own '
       'real quantity and status — never summed into a total',
       (tester) async {
         final service = await openDetail(
@@ -2093,7 +2130,7 @@ void main() {
 
         expect(find.byType(VariationDetailScreen), findsOneWidget);
         expect(find.text('Variation 200209'), findsOneWidget);
-        // Opened without a swipe: only the page's own lookup.
+        // Only the page's own lookup.
         expect(service.calls, ['200209']);
         expect(find.byKey(const ValueKey('stock-header-back')), findsOneWidget);
 
@@ -2187,6 +2224,12 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('variation-200201')));
       await tester.pumpAndSettle();
+      // The similar fabrics do not wait for the pull.
+      expect(
+        find.byKey(const ValueKey('similar-fabric-200202')),
+        findsOneWidget,
+      );
+      await _swipeOnDetail(tester);
 
       expect(
         find.byKey(const ValueKey('variation-detail-status-available')),
@@ -2213,8 +2256,10 @@ void main() {
       await tester.tap(view);
       await tester.pumpAndSettle();
       expect(find.text('Variation 200202'), findsOneWidget);
-      // Its own fresh lookup, and the one sibling not yet checked for the
-      // similar section (200201 was only looked up by its own page).
+      // The one sibling not yet checked for the similar section (200201 was
+      // only looked up by its own page), then its own fresh lookup.
+      expect(stock.calls, ['200201']);
+      await _swipeOnDetail(tester);
       expect(stock.calls, unorderedEquals(['200202', '200201']));
       await tester.tap(find.text('Stock'));
       await tester.pumpAndSettle();

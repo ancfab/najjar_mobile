@@ -550,7 +550,8 @@ class _CheckAvailabilityScreenState extends State<CheckAvailabilityScreen> {
     BusinessCentralItemSearchGroup group,
     BusinessCentralItemVariation variation,
   ) {
-    // For the page's "Similar fabrics"; the page looks up its own stock.
+    // For the page's "Similar fabrics"; the page looks up its own stock
+    // once the user pulls it.
     _checkSiblings(group, except: variation);
     Navigator.of(context).push(
       MaterialPageRoute(
