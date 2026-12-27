@@ -73,6 +73,7 @@
     "whatsapp": "WhatsApp",
     "callUnavailable": "An orders phone number is not available for your region yet.",
     "whatsappUnavailable": "WhatsApp is not available for your region yet.",
+    "swipeHint": "Pull an item right to snip the thread and check availability",
     "variationLabel": "Variation",
     "viewDetails": "View details",
     "detailTitle": "Variation {code}",

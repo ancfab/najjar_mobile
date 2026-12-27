@@ -73,6 +73,7 @@
     "whatsapp": "WhatsApp",
     "callUnavailable": "Aucun numéro de commandes n'est encore disponible pour votre région.",
     "whatsappUnavailable": "WhatsApp n'est pas encore disponible pour votre région.",
+    "swipeHint": "Tirez un article vers la droite pour couper le fil et vérifier la disponibilité",
     "variationLabel": "Variante",
     "viewDetails": "Voir les détails",
     "detailTitle": "Variante {code}",

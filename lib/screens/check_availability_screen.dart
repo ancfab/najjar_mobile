@@ -20,6 +20,7 @@ import '../utils/user_initials.dart';
 import '../widgets/availability_search_card.dart';
 import '../widgets/custom_bottom_nav.dart';
 import '../widgets/stock_availability_widgets.dart';
+import '../widgets/swipe_to_check.dart';
 import 'scan_stock_screen.dart';
 import 'variation_detail_screen.dart';
 
@@ -164,6 +165,11 @@ class _CheckAvailabilityScreenState extends State<CheckAvailabilityScreen> {
   /// selected.
   final Map<String, _VariationAvailability> _variationAvailability = {};
 
+  /// `itemNo`s the user has swiped to check. Only these show a status in the
+  /// list: [_variationAvailability] also holds sibling checks made for the
+  /// "Similar fabrics" section, which the user did not ask to see here.
+  final Set<String> _checkedVariations = {};
+
   /// `itemNo`s with an inline lookup currently in flight (per-row
   /// re-entrancy guard).
   final Set<String> _variationLookupsInFlight = {};
@@ -259,8 +265,7 @@ class _CheckAvailabilityScreenState extends State<CheckAvailabilityScreen> {
   /// The entered text is first resolved to a catalogue group via
   /// [_catalogueSearchService]. An exact `commonItemNo` match shows that
   /// group's variations directly; anything else shows every returned group
-  /// as a suggestion. Only a variation's own "Check" action (or opening its
-  /// details) runs the exact-`itemNo` [StockLookupService] lookup.
+  /// as a suggestion. Only swiping a variation (or opening its details) runs the exact-`itemNo` [StockLookupService] lookup.
   Future<void> searchFabricAvailabilityByCatalogueCode() async {
     final rawInput = _catalogueCodeController.text;
     final trimmedCode = rawInput.trim();
@@ -273,6 +278,7 @@ class _CheckAvailabilityScreenState extends State<CheckAvailabilityScreen> {
         _catalogueGroups = const [];
         _selectedCatalogueGroup = null;
         _variationAvailability.clear();
+        _checkedVariations.clear();
       });
       return;
     }
@@ -288,6 +294,7 @@ class _CheckAvailabilityScreenState extends State<CheckAvailabilityScreen> {
       _catalogueGroups = const [];
       _selectedCatalogueGroup = null;
       _variationAvailability.clear();
+      _checkedVariations.clear();
     });
 
     ItemCatalogueSearchResult result;
@@ -338,8 +345,6 @@ class _CheckAvailabilityScreenState extends State<CheckAvailabilityScreen> {
           break; // unreachable — handled above
       }
     });
-    final resolvedGroup = _selectedCatalogueGroup;
-    if (resolvedGroup != null) _checkAllVariations(resolvedGroup);
   }
 
   String? _catalogueSearchErrorText() {
@@ -370,23 +375,77 @@ class _CheckAvailabilityScreenState extends State<CheckAvailabilityScreen> {
     setState(() {
       _selectedCatalogueGroup = group;
       _variationAvailability.clear();
+      _checkedVariations.clear();
     });
-    _checkAllVariations(group);
   }
 
   /// At most this many per-variation inventory lookups run at once when a
-  /// catalogue's variations are checked automatically — keeps a large
+  /// catalogue's siblings are checked for "Similar fabrics" — keeps a large
   /// catalogue from flooding the ANC API.
   static const int _maxConcurrentLookups = 3;
 
-  /// Automatically checks every variation of [group] (each one its own
+  /// Checks a variation the user swiped (or retried). If the "Similar
+  /// fabrics" section then applies, its siblings are checked too.
+  Future<void> _checkSwipedVariation(
+    BusinessCentralItemSearchGroup group,
+    BusinessCentralItemVariation variation,
+  ) async {
+    final epoch = _checkAvailabilityGeneration;
+    setState(() => _checkedVariations.add(variation.itemNo));
+    // Already known (or on its way) from a similar-fabrics check: show that
+    // rather than asking the API again.
+    if (!_isKnownOrLoading(variation)) await _checkVariation(variation);
+    if (!mounted || epoch != _checkAvailabilityGeneration) return;
+    if (_shouldOfferSimilarFabrics(group)) _checkSiblings(group);
+  }
+
+  /// Whether the search results should suggest similar fabrics: once the
+  /// one searched variation has been checked, or, for a whole catalogue,
+  /// once a checked variation turns out to be out of stock.
+  bool _shouldOfferSimilarFabrics(BusinessCentralItemSearchGroup group) {
+    final focused = _focusedVariation(group);
+    if (focused != null) {
+      final state = _checkedVariations.contains(focused.itemNo)
+          ? _variationAvailability[focused.itemNo]?.state
+          : null;
+      return state == _CheckAvailabilityUiState.success ||
+          state == _CheckAvailabilityUiState.notFound;
+    }
+    return _checkedVariations.any((itemNo) {
+      final result = _variationAvailability[itemNo]?.result;
+      return result is StockLookupNotFound ||
+          result is StockLookupSuccess &&
+              result.combinedAvailabilityLevel ==
+                  StockAvailabilityLevel.outOfStock;
+    });
+  }
+
+  /// Whether [variation]'s stock is known or being looked up. A failed
+  /// lookup counts as unknown, so it is tried again.
+  bool _isKnownOrLoading(BusinessCentralItemVariation variation) =>
+      switch (_variationAvailability[variation.itemNo]?.state) {
+        _CheckAvailabilityUiState.loading ||
+        _CheckAvailabilityUiState.success ||
+        _CheckAvailabilityUiState.notFound => true,
+        _ => false,
+      };
+
+  /// Checks every variation of [group] not yet known (each one its own
   /// exact-`itemNo` lookup — never a combined/group-level figure), at most
   /// [_maxConcurrentLookups] at a time. Superseded (stops starting new
   /// lookups) as soon as a new search / group selection bumps
   /// [_checkAvailabilityGeneration].
-  void _checkAllVariations(BusinessCentralItemSearchGroup group) {
+  void _checkSiblings(
+    BusinessCentralItemSearchGroup group, {
+    BusinessCentralItemVariation? except,
+  }) {
     final epoch = _checkAvailabilityGeneration;
-    final queue = [...group.variations];
+    final queue = [
+      for (final variation in group.variations)
+        if (variation.itemNo != except?.itemNo && !_isKnownOrLoading(variation))
+          variation,
+    ];
+    if (queue.isEmpty) return;
     setState(() {
       for (final variation in queue) {
         _variationAvailability[variation.itemNo] =
@@ -410,6 +469,7 @@ class _CheckAvailabilityScreenState extends State<CheckAvailabilityScreen> {
     setState(() {
       _selectedCatalogueGroup = null;
       _variationAvailability.clear();
+      _checkedVariations.clear();
     });
   }
 
@@ -483,6 +543,8 @@ class _CheckAvailabilityScreenState extends State<CheckAvailabilityScreen> {
     BusinessCentralItemSearchGroup group,
     BusinessCentralItemVariation variation,
   ) {
+    // For the page's "Similar fabrics"; the page looks up its own stock.
+    _checkSiblings(group, except: variation);
     Navigator.of(context).push(
       MaterialPageRoute(
         settings: const RouteSettings(name: VariationDetailScreen.routeName),
@@ -494,8 +556,8 @@ class _CheckAvailabilityScreenState extends State<CheckAvailabilityScreen> {
           region: _region,
           phoneLauncher: widget.phoneLauncher,
           whatsAppLauncher: widget.whatsAppLauncher,
-          // Reuses the checks already made here, so opening a variation
-          // costs no extra lookups for its siblings.
+          // Sibling checks are kept here, so opening another variation of
+          // the same catalogue does not repeat them.
           similarFabricsBuilder: (_) => ListenableBuilder(
             listenable: _availabilityRevision,
             builder: (_, _) => Column(
@@ -622,6 +684,11 @@ class _CheckAvailabilityScreenState extends State<CheckAvailabilityScreen> {
             ),
           ),
         ),
+      if (variations.any((v) => !_checkedVariations.contains(v.itemNo)))
+        const Padding(
+          padding: EdgeInsets.only(top: 16, bottom: 6),
+          child: SwipeToCheckHint(key: ValueKey('stock-swipe-hint')),
+        ),
       Column(
         key: const ValueKey('catalogue-variations'),
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -632,17 +699,23 @@ class _CheckAvailabilityScreenState extends State<CheckAvailabilityScreen> {
               key: ValueKey('variation-${variations[i].itemNo}'),
               commonItemNo: selectedGroup.commonItemNo,
               variation: variations[i],
-              availability: _variationAvailability[variations[i].itemNo],
-              onRetry: () => _checkVariation(variations[i]),
+              availability: _checkedVariations.contains(variations[i].itemNo)
+                  ? _variationAvailability[variations[i].itemNo]
+                  : null,
+              onCheck: () => unawaited(
+                _checkSwipedVariation(selectedGroup, variations[i]),
+              ),
               onOpen: () => _openVariationDetails(selectedGroup, variations[i]),
             ),
           ],
         ],
       ),
-      const SizedBox(height: 24),
-      StockSectionTitle(context.t('stockCheck.similarFabricsTitle')),
-      const SizedBox(height: 14),
-      ..._buildSimilarFabrics(selectedGroup, focused: focused),
+      if (_shouldOfferSimilarFabrics(selectedGroup)) ...[
+        const SizedBox(height: 24),
+        StockSectionTitle(context.t('stockCheck.similarFabricsTitle')),
+        const SizedBox(height: 14),
+        ..._buildSimilarFabrics(selectedGroup, focused: focused),
+      ],
     ];
   }
 
@@ -1037,22 +1110,23 @@ class _VariationAvailability {
 /// One variation in the approved design: "Variation", the exact `itemNo`
 /// in large navy type, the status badge at the trailing edge, and
 /// "Catalogue {code} · {description} · {unit}" below. Tapping it opens the
-/// Variation detail screen (per-location quantities). While checking, the
-/// badge is a small spinner; after a failure it is a "Retry" action.
+/// Variation detail screen (per-location quantities); swiping it checks its
+/// stock. Until then ">>" stands in for the badge; while checking it is a
+/// small spinner, and after a failure a "Retry" action.
 class _VariationBlock extends StatelessWidget {
   const _VariationBlock({
     super.key,
     required this.commonItemNo,
     required this.variation,
     required this.availability,
-    required this.onRetry,
+    required this.onCheck,
     required this.onOpen,
   });
 
   final String commonItemNo;
   final BusinessCentralItemVariation variation;
   final _VariationAvailability? availability;
-  final VoidCallback onRetry;
+  final VoidCallback onCheck;
   final VoidCallback onOpen;
 
   @override
@@ -1069,11 +1143,13 @@ class _VariationBlock extends StatelessWidget {
     final state = entry?.state;
     final result = entry?.result;
 
-    Widget? trailing;
+    final Widget trailing;
     Widget? belowLine;
 
     if (entry == null || state == _CheckAvailabilityUiState.idle) {
-      trailing = null;
+      trailing = SwipeToCheckArrows(
+        key: ValueKey('variation-swipe-${variation.itemNo}'),
+      );
     } else if (state == _CheckAvailabilityUiState.loading) {
       trailing = SizedBox(
         key: ValueKey('variation-checking-${variation.itemNo}'),
@@ -1100,7 +1176,7 @@ class _VariationBlock extends StatelessWidget {
       // retryableFailure / temporarilyUnavailable / invalidInput
       trailing = OutlinedButton(
         key: ValueKey('variation-check-${variation.itemNo}'),
-        onPressed: onRetry,
+        onPressed: onCheck,
         style: OutlinedButton.styleFrom(
           minimumSize: const Size(0, 36),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -1123,44 +1199,47 @@ class _VariationBlock extends StatelessWidget {
       );
     }
 
-    return InkWell(
-      onTap: onOpen,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        context.t('stockCheck.variationLabel'),
-                        style: const TextStyle(
-                          fontSize: 17,
-                          color: AppColors.stockMutedText,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      // Technical identifier — always LTR.
-                      Directionality(
-                        textDirection: TextDirection.ltr,
-                        child: Text(
-                          variation.itemNo,
+    return SwipeToCheck(
+      enabled: entry == null,
+      onCheck: onCheck,
+      child: InkWell(
+        onTap: onOpen,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          context.t('stockCheck.variationLabel'),
                           style: const TextStyle(
-                            fontSize: 30,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.stockNavy,
+                            fontSize: 17,
+                            color: AppColors.stockMutedText,
                           ),
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: 2),
+                        // Technical identifier — always LTR.
+                        Directionality(
+                          textDirection: TextDirection.ltr,
+                          child: Text(
+                            variation.itemNo,
+                            style: const TextStyle(
+                              fontSize: 30,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.stockNavy,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                if (trailing != null) ...[
+
                   const SizedBox(width: 12),
                   Flexible(
                     child: Padding(
@@ -1172,18 +1251,18 @@ class _VariationBlock extends StatelessWidget {
                     ),
                   ),
                 ],
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              subtitleParts.join(' · '),
-              style: const TextStyle(
-                fontSize: 17,
-                color: AppColors.stockMutedText,
               ),
-            ),
-            if (belowLine != null) ...[const SizedBox(height: 8), belowLine],
-          ],
+              const SizedBox(height: 8),
+              Text(
+                subtitleParts.join(' · '),
+                style: const TextStyle(
+                  fontSize: 17,
+                  color: AppColors.stockMutedText,
+                ),
+              ),
+              if (belowLine != null) ...[const SizedBox(height: 8), belowLine],
+            ],
+          ),
         ),
       ),
     );

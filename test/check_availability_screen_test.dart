@@ -28,6 +28,7 @@ import 'package:anc_fabrics/services/whatsapp_launcher.dart';
 import 'package:anc_fabrics/theme/app_colors.dart';
 import 'package:anc_fabrics/widgets/availability_search_card.dart';
 import 'package:anc_fabrics/widgets/custom_bottom_nav.dart';
+import 'package:anc_fabrics/widgets/swipe_to_check.dart';
 
 import 'helpers/fake_auth_session_store.dart';
 import 'helpers/fake_item_catalogue_search_service.dart';
@@ -94,10 +95,39 @@ ItemCatalogueExactMatch _singleVariationExactMatch(
   );
 }
 
+/// Pulls [itemNo]'s row far enough to snip the thread, then settles.
+Future<void> _swipeToCheck(
+  WidgetTester tester,
+  String itemNo, {
+  double dx = 160,
+}) async {
+  final row = find.byKey(ValueKey('variation-$itemNo'));
+  await tester.ensureVisible(row);
+  await tester.pumpAndSettle();
+  await tester.drag(row, Offset(dx, 0));
+  await tester.pumpAndSettle();
+}
+
+/// Swipes every row that has not been checked yet.
+Future<void> _swipeAll(WidgetTester tester, {double dx = 160}) async {
+  final itemNos = [
+    for (final arrows in tester.widgetList<SwipeToCheckArrows>(
+      find.byType(SwipeToCheckArrows),
+    ))
+      (arrows.key! as ValueKey<String>).value.replaceFirst(
+        'variation-swipe-',
+        '',
+      ),
+  ];
+  expect(itemNos, isNotEmpty);
+  for (final itemNo in itemNos) {
+    await _swipeToCheck(tester, itemNo, dx: dx);
+  }
+}
+
 /// Taps a failed variation's inline "Retry" button (keyed
-/// `variation-check-<itemNo>`) and settles. (Every variation of a resolved
-/// catalogue is checked automatically; this button only appears after a
-/// failed lookup.)
+/// `variation-check-<itemNo>`) and settles. (This button
+/// only appears after a failed lookup.)
 Future<void> _tapRetry(WidgetTester tester, String itemNo) async {
   final finder = find.byKey(ValueKey('variation-check-$itemNo'));
   await tester.ensureVisible(finder);
@@ -227,14 +257,13 @@ void main() {
 
       gate.complete();
       await tester.pumpAndSettle();
-
       expect(
         stockLookupService.calls,
-        ['TEST-ITEM-01'],
-        reason:
-            'every variation of the resolved catalogue is checked '
-            'automatically, by its own exact itemNo',
+        isEmpty,
+        reason: 'stock is only checked once the user swipes the variation',
       );
+
+      await _swipeToCheck(tester, 'TEST-ITEM-01');
 
       expect(stockLookupService.calls, ['TEST-ITEM-01']);
       // The variation's own description is shown as the row subtitle.
@@ -503,6 +532,7 @@ void main() {
           await tester.enterText(find.byType(TextField), 'ITEM-A');
           await tester.tap(find.byIcon(Icons.search_rounded));
           await tester.pumpAndSettle();
+          await _swipeToCheck(tester, 'ITEM-A');
 
           expect(
             find.byKey(const ValueKey('variation-ITEM-A')),
@@ -513,9 +543,10 @@ void main() {
           await tester.enterText(find.byType(TextField), 'ITEM-B');
           await tester.tap(find.byIcon(Icons.search_rounded));
           await tester.pumpAndSettle();
+          await _swipeToCheck(tester, 'ITEM-B');
 
           // ITEM-A's block and result are gone; only ITEM-B remains, with
-          // its own automatic check (one status, not two).
+          // its own check (one status, not two).
           expect(find.byKey(const ValueKey('variation-ITEM-A')), findsNothing);
           expect(
             find.byKey(const ValueKey('variation-ITEM-B')),
@@ -629,6 +660,7 @@ void main() {
         await tester.enterText(find.byType(TextField), '1012');
         await tester.tap(find.byIcon(Icons.search_rounded));
         await tester.pumpAndSettle();
+        await _swipeAll(tester);
 
         expect(
           stockLookupService.calls,
@@ -665,6 +697,7 @@ void main() {
         await tester.enterText(find.byType(TextField), '1012');
         await tester.tap(find.byIcon(Icons.search_rounded));
         await tester.pumpAndSettle();
+        await _swipeAll(tester);
 
         // 3-4. The fake catalogue service resolves to the exact 1012
         // group, and 1012A01 is visible as a variation row.
@@ -711,59 +744,159 @@ void main() {
         expect(find.text('Matching catalogues'), findsOneWidget);
       });
 
-      testWidgets(
-        'a catalogue\'s variations are checked automatically, at most 3 '
-        'lookups at a time, each showing a spinner until it resolves',
-        (tester) async {
-          final catalogueSearchService = FakeItemCatalogueSearchService()
-            ..defaultResultBuilder = (query) => ItemCatalogueExactMatch(
-              query,
-              BusinessCentralItemSearchGroup(
-                commonItemNo: '1012',
-                totalInventory: 0,
-                variations: [
-                  for (var i = 1; i <= 5; i++)
-                    BusinessCentralItemVariation(
-                      id: 'id-$i',
-                      itemNo: '1012A0$i',
-                    ),
-                ],
+      ItemCatalogueSearchResult fiveVariations(String query) =>
+          ItemCatalogueExactMatch(
+            query,
+            BusinessCentralItemSearchGroup(
+              commonItemNo: '1012',
+              totalInventory: 0,
+              variations: [
+                for (var i = 1; i <= 5; i++)
+                  BusinessCentralItemVariation(id: 'id-$i', itemNo: '1012A0$i'),
+              ],
+            ),
+          );
+
+      Future<FakeStockLookupService> pumpFive(
+        WidgetTester tester, {
+        Locale locale = const Locale('en'),
+      }) async {
+        final service = FakeStockLookupService()
+          ..defaultResultBuilder = (rawCode) => StockLookupSuccess(
+            rawCode,
+            scannedAt: DateTime(2026),
+            availabilityByLocation: const [
+              StockLocationAvailability(
+                locationCode: 'LOC-01',
+                remainingQuantity: 150,
+                unitOfMeasureCode: 'MT',
               ),
-            );
-          final gate = Completer<void>();
-          final stockLookupService = FakeStockLookupService()..gate = gate;
-          await _pumpStockScreen(
-            tester,
-            390,
-            catalogueSearchService: catalogueSearchService,
-            checkAvailabilityService: stockLookupService,
+            ],
           );
+        await _pumpStockScreen(
+          tester,
+          390,
+          catalogueSearchService: FakeItemCatalogueSearchService()
+            ..defaultResultBuilder = fiveVariations,
+          checkAvailabilityService: service,
+          locale: locale,
+        );
+        await tester.enterText(find.byType(TextField), '1012');
+        await tester.tap(find.byIcon(Icons.search_rounded));
+        await tester.pumpAndSettle();
+        return service;
+      }
 
-          await tester.enterText(find.byType(TextField), '1012');
-          await tester.tap(find.byIcon(Icons.search_rounded));
-          await tester.pump();
-          await tester.pump();
+      testWidgets('nothing is checked until a row is swiped, and then only '
+          'that row, with a spinner until it resolves', (tester) async {
+        final service = await pumpFive(tester);
+        expect(service.calls, isEmpty);
+        expect(find.text('Available'), findsNothing);
 
-          expect(stockLookupService.callCount, 3);
-          expect(
-            find.byKey(const ValueKey('variation-checking-1012A01')),
-            findsOneWidget,
-          );
+        final gate = Completer<void>();
+        service.gate = gate;
+        await tester.drag(
+          find.byKey(const ValueKey('variation-1012A02')),
+          const Offset(160, 0),
+        );
+        await tester.pump();
+        expect(service.calls, ['1012A02']);
+        expect(
+          find.byKey(const ValueKey('variation-checking-1012A02')),
+          findsOneWidget,
+        );
 
-          gate.complete();
-          await tester.pumpAndSettle();
+        gate.complete();
+        await tester.pumpAndSettle();
+        expect(service.calls, ['1012A02']);
+        expect(find.text('Available'), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('variation-swipe-1012A02')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const ValueKey('variation-swipe-1012A01')),
+          findsOneWidget,
+        );
+      });
 
-          expect(
-            stockLookupService.calls,
-            unorderedEquals([for (var i = 1; i <= 5; i++) '1012A0$i']),
-          );
-          expect(catalogueSearchService.calls, ['1012']);
-          expect(
-            find.byKey(const ValueKey('variation-checking-1012A01')),
-            findsNothing,
-          );
-        },
-      );
+      testWidgets('a short pull, or one the wrong way, springs back without '
+          'checking', (tester) async {
+        final service = await pumpFive(tester);
+        await _swipeToCheck(tester, '1012A01', dx: 60);
+        await _swipeToCheck(tester, '1012A01', dx: -160);
+        expect(service.calls, isEmpty);
+        expect(find.byIcon(Icons.content_cut_rounded), findsNothing);
+      });
+
+      testWidgets('the scissors show while a row is being pulled', (
+        tester,
+      ) async {
+        await pumpFive(tester);
+        final gesture = await tester.startGesture(
+          tester.getCenter(find.byKey(const ValueKey('variation-1012A01'))),
+        );
+        await gesture.moveBy(const Offset(30, 0));
+        await gesture.moveBy(const Offset(50, 0));
+        await tester.pump();
+        expect(find.byIcon(Icons.content_cut_rounded), findsOneWidget);
+        await gesture.up();
+        await tester.pumpAndSettle();
+        expect(find.byIcon(Icons.content_cut_rounded), findsNothing);
+      });
+
+      testWidgets('Arabic rows are pulled left, not right', (tester) async {
+        final service = await pumpFive(tester, locale: const Locale('ar'));
+        expect(
+          find.text('اسحب الصنف إلى اليسار لقصّ الخيط والتحقق من التوفر'),
+          findsOneWidget,
+        );
+        await _swipeToCheck(tester, '1012A01');
+        expect(service.calls, isEmpty);
+        await _swipeToCheck(tester, '1012A01', dx: -160);
+        expect(service.calls, ['1012A01']);
+      });
+
+      testWidgets('the swipe message shows until every row has been checked', (
+        tester,
+      ) async {
+        final hint = find.byKey(const ValueKey('stock-swipe-hint'));
+        await pumpFive(tester);
+        expect(
+          find.text(
+            'Pull an item right to snip the thread and check availability',
+          ),
+          findsOneWidget,
+        );
+        await _swipeToCheck(tester, '1012A01');
+        expect(hint, findsOneWidget);
+        await _swipeAll(tester);
+        expect(hint, findsNothing);
+      });
+
+      testWidgets('opening a variation checks its siblings at most 3 at a '
+          'time, without giving them a status in the list', (tester) async {
+        final service = await pumpFive(tester);
+        final gate = Completer<void>();
+        service.gate = gate;
+        await tester.tap(find.byKey(const ValueKey('variation-1012A01')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        // The page's own lookup, plus three of its four siblings.
+        expect(service.callCount, 4);
+
+        gate.complete();
+        await tester.pumpAndSettle();
+        expect(
+          service.calls,
+          unorderedEquals([for (var i = 1; i <= 5; i++) '1012A0$i']),
+        );
+
+        await tester.tap(find.byKey(const ValueKey('stock-header-back')));
+        await tester.pumpAndSettle();
+        expect(find.text('Available'), findsNothing);
+        expect(find.byType(SwipeToCheckArrows), findsNWidgets(5));
+      });
 
       testWidgets('locations are summed into one combined status, never a '
           'per-location breakdown, and the quantity is never shown', (
@@ -800,6 +933,7 @@ void main() {
         await tester.enterText(find.byType(TextField), 'TEST-ITEM-01');
         await tester.tap(find.byIcon(Icons.search_rounded));
         await tester.pumpAndSettle();
+        await _swipeAll(tester);
 
         // One combined pill, green (summed 115 m > 100), no location codes,
         // no numbers.
@@ -841,6 +975,7 @@ void main() {
           await tester.enterText(find.byType(TextField), 'ITEM-THRESHOLD');
           await tester.tap(find.byIcon(Icons.search_rounded));
           await tester.pumpAndSettle();
+          await _swipeAll(tester);
         }
 
         Future<void> checkMeters(WidgetTester tester, num quantity) =>
@@ -996,7 +1131,8 @@ void main() {
           await tester.enterText(find.byType(TextField), 'ITEM-DUP');
           await tester.tap(find.byIcon(Icons.search_rounded));
           await tester.pumpAndSettle();
-          // The automatic check failed; Retry is shown.
+          await _swipeAll(tester);
+          // The swiped check failed; Retry is shown.
           expect(stockLookupService.callCount, 1);
 
           final gate = Completer<void>();
@@ -1040,6 +1176,7 @@ void main() {
         await tester.enterText(find.byType(TextField), 'ITEM-401');
         await tester.tap(find.byIcon(Icons.search_rounded));
         await tester.pumpAndSettle();
+        await _swipeAll(tester);
 
         expect(find.text('Available'), findsNothing);
         expect(
@@ -1066,6 +1203,7 @@ void main() {
         await tester.enterText(find.byType(TextField), 'ITEM-502');
         await tester.tap(find.byIcon(Icons.search_rounded));
         await tester.pumpAndSettle();
+        await _swipeAll(tester);
 
         expect(
           find.text('Something went wrong. Please try again.'),
@@ -1090,6 +1228,7 @@ void main() {
         await tester.enterText(find.byType(TextField), 'ITEM-503');
         await tester.tap(find.byIcon(Icons.search_rounded));
         await tester.pumpAndSettle();
+        await _swipeAll(tester);
 
         expect(find.text('Temporarily unavailable.'), findsOneWidget);
       });
@@ -1111,6 +1250,7 @@ void main() {
         await tester.enterText(find.byType(TextField), 'ITEM-MALFORMED');
         await tester.tap(find.byIcon(Icons.search_rounded));
         await tester.pumpAndSettle();
+        await _swipeAll(tester);
 
         expect(
           find.text('Something went wrong. Please try again.'),
@@ -1137,6 +1277,7 @@ void main() {
           await tester.enterText(find.byType(TextField), 'ITEM-RETRY');
           await tester.tap(find.byIcon(Icons.search_rounded));
           await tester.pumpAndSettle();
+          await _swipeAll(tester);
 
           expect(stockLookupService.callCount, 1);
           expect(
@@ -1254,6 +1395,7 @@ void main() {
           );
           expect(find.byKey(const ValueKey('variation-161012')), findsNothing);
 
+          await _swipeAll(tester);
           expect(
             stockLookupService.calls,
             unorderedEquals(['110120', '110121']),
@@ -1341,6 +1483,7 @@ void main() {
 
         expect(find.text('Check availability'), findsOneWidget);
         expect(find.text('No variation checked yet'), findsOneWidget);
+        expect(find.byKey(const ValueKey('stock-swipe-hint')), findsNothing);
         expect(
           find.byKey(const ValueKey('stock-scan-qr-button')),
           findsOneWidget,
@@ -1392,8 +1535,8 @@ void main() {
     });
 
     testWidgets(
-      'after a search where nothing is out of stock, "Similar fabrics in '
-      'stock" shows an empty placeholder rather than invented fabrics',
+      'when the searched variation has no in-stock siblings, "Similar fabrics '
+      'in stock" shows an empty placeholder rather than invented fabrics',
       (tester) async {
         final catalogueSearchService = FakeItemCatalogueSearchService()
           ..defaultResultBuilder = _singleVariationExactMatch;
@@ -1419,6 +1562,8 @@ void main() {
         await tester.enterText(find.byType(TextField), 'ITEM-SIM');
         await tester.tap(find.byIcon(Icons.search_rounded));
         await tester.pumpAndSettle();
+        expect(find.text('Similar fabrics in stock'), findsNothing);
+        await _swipeAll(tester);
 
         expect(find.text('No variation checked yet'), findsNothing);
         await tester.scrollUntilVisible(
@@ -1524,6 +1669,12 @@ void main() {
         await tester.enterText(find.byType(TextField), query);
         await tester.tap(find.byIcon(Icons.search_rounded));
         await tester.pumpAndSettle();
+        // 200203 is out of stock in the default data, or the one searched for.
+        await _swipeToCheck(
+          tester,
+          '200203',
+          dx: locale.languageCode == 'ar' ? -160 : 160,
+        );
         await tester.scrollUntilVisible(
           find.byKey(const ValueKey('stock-similar-fabrics')),
           200,
@@ -1873,8 +2024,8 @@ void main() {
 
         expect(find.byType(VariationDetailScreen), findsOneWidget);
         expect(find.text('Variation 200209'), findsOneWidget);
-        // One automatic check on the list, one fresh lookup on the detail.
-        expect(service.calls, ['200209', '200209']);
+        // Opened without a swipe: only the page's own lookup.
+        expect(service.calls, ['200209']);
         expect(find.byKey(const ValueKey('stock-header-back')), findsOneWidget);
 
         // Combined badge level → Available (label only, no total shown).
@@ -1925,7 +2076,7 @@ void main() {
     );
 
     testWidgets('an available variation still offers its in-stock siblings, '
-        'without looking them up again', (tester) async {
+        'looking each one up only once', (tester) async {
       final stock = FakeStockLookupService()
         ..defaultResultBuilder = (rawCode) => rawCode == '200203'
             ? StockLookupNotFound(rawCode)
@@ -1964,7 +2115,6 @@ void main() {
       await tester.enterText(find.byType(TextField), '2002');
       await tester.tap(find.byIcon(Icons.search_rounded));
       await tester.pumpAndSettle();
-      stock.calls.clear();
 
       await tester.tap(find.byKey(const ValueKey('variation-200201')));
       await tester.pumpAndSettle();
@@ -1981,7 +2131,8 @@ void main() {
       );
       expect(find.byKey(const ValueKey('similar-fabric-200201')), findsNothing);
       expect(find.byKey(const ValueKey('similar-fabric-200203')), findsNothing);
-      expect(stock.calls, ['200201']);
+      expect(stock.calls, unorderedEquals(['200201', '200202', '200203']));
+      stock.calls.clear();
 
       // A similar fabric opens its own page; Stock then returns straight to
       // the search results rather than to the previous variation.
@@ -1993,6 +2144,9 @@ void main() {
       await tester.tap(view);
       await tester.pumpAndSettle();
       expect(find.text('Variation 200202'), findsOneWidget);
+      // Its own fresh lookup, and the one sibling not yet checked for the
+      // similar section (200201 was only looked up by its own page).
+      expect(stock.calls, unorderedEquals(['200202', '200201']));
       await tester.tap(find.text('Stock'));
       await tester.pumpAndSettle();
       expect(find.byType(VariationDetailScreen), findsNothing);
@@ -2066,8 +2220,8 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('variation-detail-retry')));
       await tester.pumpAndSettle();
 
-      // List auto-check + detail lookup + Retry.
-      expect(service.callCount, 3);
+      // Detail lookup + Retry.
+      expect(service.callCount, 2);
       expect(
         find.byKey(const ValueKey('variation-detail-error')),
         findsNothing,
