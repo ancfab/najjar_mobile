@@ -1924,6 +1924,81 @@ void main() {
       },
     );
 
+    testWidgets('an available variation still offers its in-stock siblings, '
+        'without looking them up again', (tester) async {
+      final stock = FakeStockLookupService()
+        ..defaultResultBuilder = (rawCode) => rawCode == '200203'
+            ? StockLookupNotFound(rawCode)
+            : StockLookupSuccess(
+                rawCode,
+                scannedAt: DateTime(2026),
+                availabilityByLocation: const [
+                  StockLocationAvailability(
+                    locationCode: 'DXB-01',
+                    remainingQuantity: 72,
+                    unitOfMeasureCode: 'MT',
+                  ),
+                ],
+              );
+      await _pumpStockScreen(
+        tester,
+        390,
+        catalogueSearchService: FakeItemCatalogueSearchService()
+          ..defaultResultBuilder = (query) => ItemCatalogueExactMatch(
+            query,
+            BusinessCentralItemSearchGroup(
+              commonItemNo: '2002',
+              totalInventory: 0,
+              variations: [
+                for (final itemNo in ['200201', '200202', '200203'])
+                  BusinessCentralItemVariation(
+                    id: itemNo,
+                    itemNo: itemNo,
+                    commonItemNo: '2002',
+                  ),
+              ],
+            ),
+          ),
+        checkAvailabilityService: stock,
+      );
+      await tester.enterText(find.byType(TextField), '2002');
+      await tester.tap(find.byIcon(Icons.search_rounded));
+      await tester.pumpAndSettle();
+      stock.calls.clear();
+
+      await tester.tap(find.byKey(const ValueKey('variation-200201')));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey('variation-detail-status-available')),
+        findsOneWidget,
+      );
+      expect(find.text('Similar fabrics in stock'), findsOneWidget);
+      // Its in-stock sibling only: not itself, not the out-of-stock one.
+      expect(
+        find.byKey(const ValueKey('similar-fabric-200202')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('similar-fabric-200201')), findsNothing);
+      expect(find.byKey(const ValueKey('similar-fabric-200203')), findsNothing);
+      expect(stock.calls, ['200201']);
+
+      // A similar fabric opens its own page; Stock then returns straight to
+      // the search results rather than to the previous variation.
+      final view = find.byKey(
+        const ValueKey('similar-fabric-view-details-200202'),
+      );
+      await tester.ensureVisible(view);
+      await tester.pumpAndSettle();
+      await tester.tap(view);
+      await tester.pumpAndSettle();
+      expect(find.text('Variation 200202'), findsOneWidget);
+      await tester.tap(find.text('Stock'));
+      await tester.pumpAndSettle();
+      expect(find.byType(VariationDetailScreen), findsNothing);
+      expect(find.byKey(const ValueKey('variation-200201')), findsOneWidget);
+    });
+
     testWidgets('fabric image is hidden and specifications show a placeholder '
         '(no API data) — no invented values', (tester) async {
       await openDetail(
@@ -1943,7 +2018,11 @@ void main() {
         find.text('Fabric specifications are not available yet.'),
         findsOneWidget,
       );
-      expect(find.text('Similar fabrics in stock'), findsNothing);
+      // The only variation of its catalogue: nothing similar to offer.
+      expect(
+        find.byKey(const ValueKey('stock-similar-fabrics-placeholder')),
+        findsOneWidget,
+      );
       expect(find.textContaining('Polyester'), findsNothing);
       expect(find.textContaining('g/m'), findsNothing);
     });

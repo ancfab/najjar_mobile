@@ -320,6 +320,33 @@ final _pages = <_PageCase>[
     ),
   ),
   _PageCase(
+    'Variation Detail (similar fabrics)',
+    () => CheckAvailabilityScreen(
+      catalogueSearchService: FakeItemCatalogueSearchService()
+        ..defaultResultBuilder = (query) => ItemCatalogueExactMatch(
+          query,
+          BusinessCentralItemSearchGroup(
+            commonItemNo: '1038',
+            totalInventory: 0,
+            variations: [for (var i = 0; i < 4; i++) _variation(i)],
+          ),
+        ),
+      stockLookupService: _stock(),
+      authService: _auth(),
+    ),
+    prepare: (tester) async {
+      await tester.enterText(find.byType(TextField), '1038');
+      await tester.tap(find.byIcon(Icons.search_rounded));
+      await _settle(tester);
+      await tester.tap(find.byKey(const ValueKey('variation-$_fabricCode-0')));
+      await _settle(tester);
+      expect(
+        find.byKey(const ValueKey('stock-similar-fabrics')),
+        findsOneWidget,
+      );
+    },
+  ),
+  _PageCase(
     'Scan Stock',
     () => ScanStockScreen(
       permissionService: FakeScanCameraPermissionService(),

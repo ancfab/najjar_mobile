@@ -48,7 +48,12 @@ class VariationDetailScreen extends StatefulWidget {
     this.region,
     this.phoneLauncher = const PhoneLauncher(),
     this.whatsAppLauncher = const WhatsAppLauncher(),
+    this.similarFabricsBuilder,
   });
+
+  /// Shared by every variation page, so the Stock tab can close a chain of
+  /// them (one opened from another's similar fabrics) in one step.
+  static const String routeName = '/stock/variation';
 
   final BusinessCentralItemVariation variation;
   final String commonItemNo;
@@ -61,6 +66,11 @@ class VariationDetailScreen extends StatefulWidget {
   final SupportRegionData? region;
   final PhoneLauncher phoneLauncher;
   final WhatsAppLauncher whatsAppLauncher;
+
+  /// Content of the "Similar fabrics in stock" section, shown whatever this
+  /// variation's own availability is. Supplied by the caller, which already
+  /// holds the sibling variations' stock; the section is omitted when null.
+  final WidgetBuilder? similarFabricsBuilder;
 
   @override
   State<VariationDetailScreen> createState() => _VariationDetailScreenState();
@@ -138,7 +148,9 @@ class _VariationDetailScreenState extends State<VariationDetailScreen> {
   // (keeping its search results); every other tab navigates normally.
   void _handleBottomNavTap(int tabIndex) {
     if (tabIndex == kMainNavIndexStock) {
-      Navigator.of(context).maybePop();
+      Navigator.of(context).popUntil(
+        (route) => route.settings.name != VariationDetailScreen.routeName,
+      );
       return;
     }
     handleMainBottomNavTap(context, tabIndex, ownTabIndex: kMainNavIndexNone);
@@ -147,6 +159,7 @@ class _VariationDetailScreenState extends State<VariationDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final variation = widget.variation;
+    final similarFabricsBuilder = widget.similarFabricsBuilder;
     return StockSheetScaffold(
       title: context.t(
         'stockCheck.detailTitle',
@@ -191,6 +204,14 @@ class _VariationDetailScreenState extends State<VariationDetailScreen> {
                 _buildIdentity(context),
                 const SizedBox(height: 18),
                 _buildAvailabilityCard(context),
+                if (similarFabricsBuilder != null) ...[
+                  const SizedBox(height: 24),
+                  StockSectionTitle(
+                    context.t('stockCheck.similarFabricsTitle'),
+                  ),
+                  const SizedBox(height: 14),
+                  similarFabricsBuilder(context),
+                ],
                 const SizedBox(height: 20),
                 _SpecificationsCard(),
               ],

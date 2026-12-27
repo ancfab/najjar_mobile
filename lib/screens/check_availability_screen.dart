@@ -168,6 +168,12 @@ class _CheckAvailabilityScreenState extends State<CheckAvailabilityScreen> {
   /// re-entrancy guard).
   final Set<String> _variationLookupsInFlight = {};
 
+  /// Bumped whenever [_variationAvailability] changes, so the "Similar
+  /// fabrics" section of an open variation page (a separate route, which
+  /// this State's own rebuilds never reach) keeps up with the checks still
+  /// running here.
+  final ValueNotifier<int> _availabilityRevision = ValueNotifier(0);
+
   /// The "epoch" every in-flight [_checkVariation] captures, bumped on a
   /// new search / group selection so a slow response is discarded.
   int _checkAvailabilityGeneration = 0;
@@ -205,6 +211,7 @@ class _CheckAvailabilityScreenState extends State<CheckAvailabilityScreen> {
   @override
   void dispose() {
     _catalogueCodeController.dispose();
+    _availabilityRevision.dispose();
     // Bumping every generation means an in-flight continuation recognizes
     // itself as stale and never calls setState after dispose.
     _catalogueSearchGeneration++;
@@ -420,6 +427,7 @@ class _CheckAvailabilityScreenState extends State<CheckAvailabilityScreen> {
     setState(() {
       _variationAvailability[itemNo] = const _VariationAvailability.loading();
     });
+    _availabilityRevision.value++;
 
     StockLookupResult result;
     try {
@@ -434,6 +442,7 @@ class _CheckAvailabilityScreenState extends State<CheckAvailabilityScreen> {
 
     if (result is StockLookupSessionExpired) {
       setState(() => _variationAvailability.remove(itemNo));
+      _availabilityRevision.value++;
       return;
     }
 
@@ -443,6 +452,7 @@ class _CheckAvailabilityScreenState extends State<CheckAvailabilityScreen> {
         result,
       );
     });
+    _availabilityRevision.value++;
   }
 
   /// Exhaustive mapping of every [StockLookupResult] subtype to this
@@ -475,6 +485,7 @@ class _CheckAvailabilityScreenState extends State<CheckAvailabilityScreen> {
   ) {
     Navigator.of(context).push(
       MaterialPageRoute(
+        settings: const RouteSettings(name: VariationDetailScreen.routeName),
         builder: (_) => VariationDetailScreen(
           variation: variation,
           commonItemNo: group.commonItemNo,
@@ -483,6 +494,15 @@ class _CheckAvailabilityScreenState extends State<CheckAvailabilityScreen> {
           region: _region,
           phoneLauncher: widget.phoneLauncher,
           whatsAppLauncher: widget.whatsAppLauncher,
+          // Reuses the checks already made here, so opening a variation
+          // costs no extra lookups for its siblings.
+          similarFabricsBuilder: (_) => ListenableBuilder(
+            listenable: _availabilityRevision,
+            builder: (_, _) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: _buildSimilarFabrics(group, focused: variation),
+            ),
+          ),
         ),
       ),
     );
@@ -642,8 +662,9 @@ class _CheckAvailabilityScreenState extends State<CheckAvailabilityScreen> {
   /// "Similar fabrics in stock": the API has no similarity source, so the
   /// cards are the *real* in-stock variations of the same catalogue.
   ///
-  /// * With a [focused] (searched) variation: every other in-stock
-  ///   variation of its catalogue, always.
+  /// * With a [focused] variation (searched for, or open on its own page):
+  ///   every other in-stock variation of its catalogue, always - whether or
+  ///   not [focused] itself is in stock.
   /// * When the whole catalogue is listed: only when at least one of its
   ///   variations is out of stock (otherwise the cards would just repeat
   ///   the list above).
