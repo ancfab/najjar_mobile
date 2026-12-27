@@ -35,8 +35,9 @@ enum _DetailLookupState {
 /// locations have stock, any expected restock date, and when it was last
 /// checked.
 ///
-/// The fabric photo and fabric specifications have no API data source yet,
-/// so each shows an empty placeholder instead.
+/// The fabric photo and fabric specifications have no API data source yet:
+/// the photo box is commented out in build, and the specifications show an
+/// empty placeholder.
 class VariationDetailScreen extends StatefulWidget {
   const VariationDetailScreen({
     super.key,
@@ -178,13 +179,15 @@ class _VariationDetailScreenState extends State<VariationDetailScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                StockEmptyPlaceholder(
-                  key: const ValueKey('variation-image-placeholder'),
-                  icon: Icons.image_outlined,
-                  message: context.t('stockCheck.imageUnavailable'),
-                  minHeight: 200,
-                ),
-                const SizedBox(height: 20),
+                // Fabric image box - hidden for now because the API has no
+                // fabric images. Uncomment to show it again.
+                // StockEmptyPlaceholder(
+                //   key: const ValueKey('variation-image-placeholder'),
+                //   icon: Icons.image_outlined,
+                //   message: context.t('stockCheck.imageUnavailable'),
+                //   minHeight: 200,
+                // ),
+                // const SizedBox(height: 20),
                 _buildIdentity(context),
                 const SizedBox(height: 18),
                 _buildAvailabilityCard(context),
@@ -253,7 +256,10 @@ class _VariationDetailScreenState extends State<VariationDetailScreen> {
                     'variation-detail-status-'
                     '${stockLevelStyle(context, level).keySuffix}',
                   ),
-                  child: StockStatusBadge(level: level, showDot: true),
+                  child: Align(
+                    alignment: AlignmentDirectional.topEnd,
+                    child: StockStatusBadge(level: level, showDot: true),
+                  ),
                 ),
               ),
           ],

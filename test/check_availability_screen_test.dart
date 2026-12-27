@@ -1924,14 +1924,15 @@ void main() {
       },
     );
 
-    testWidgets('fabric image and specifications show empty placeholders '
+    testWidgets('fabric image is hidden and specifications show a placeholder '
         '(no API data) — no invented values', (tester) async {
       await openDetail(
         tester,
         (rawCode) => StockLookupSuccess(rawCode, scannedAt: DateTime(2026)),
       );
 
-      expect(find.text('No fabric image available yet.'), findsOneWidget);
+      // The fabric image box is hidden until the API provides images.
+      expect(find.text('No fabric image available yet.'), findsNothing);
       await tester.scrollUntilVisible(
         find.byKey(const ValueKey('variation-detail-specs-card')),
         200,
