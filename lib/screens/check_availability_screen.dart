@@ -100,8 +100,8 @@ class CheckAvailabilityScreen extends StatefulWidget {
   /// [stockLookupService]'s ownership-disposal pattern.
   final AuthService? authService;
 
-  /// Source of the verified per-region contact numbers used by the Call
-  /// orders / WhatsApp bar.
+  /// Source of the verified per-region contact numbers used by the
+  /// variation page's Call orders / WhatsApp bar.
   final SupportRegionService regionService;
 
   final PhoneLauncher phoneLauncher;
@@ -137,7 +137,8 @@ class _CheckAvailabilityScreenState extends State<CheckAvailabilityScreen> {
   String? _initials;
 
   /// The signed-in customer's Support region (from their login country),
-  /// used for the Call orders / WhatsApp numbers. `null` while unknown.
+  /// passed to the variation page for its Call orders / WhatsApp numbers.
+  /// `null` while unknown.
   SupportRegionData? _region;
 
   _CatalogueSearchUiState _catalogueSearchState = _CatalogueSearchUiState.idle;
@@ -591,11 +592,6 @@ class _CheckAvailabilityScreenState extends State<CheckAvailabilityScreen> {
         resultText: _catalogueSearchResultText(),
       ),
       bottom: [
-        OrderContactBar(
-          region: _region,
-          phoneLauncher: widget.phoneLauncher,
-          whatsAppLauncher: widget.whatsAppLauncher,
-        ),
         SafeArea(
           top: false,
           child: CustomBottomNav(

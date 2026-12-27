@@ -394,8 +394,8 @@ class StockSectionTitle extends StatelessWidget {
   }
 }
 
-/// Fixed "Call orders" / "WhatsApp" bar shown above the footer on both
-/// Stock screens.
+/// Fixed "Call orders" / "WhatsApp" bar shown above the footer on the
+/// variation page.
 ///
 /// Numbers come only from the signed-in customer's [region] in the
 /// existing, verified Support region data — never invented: Call orders

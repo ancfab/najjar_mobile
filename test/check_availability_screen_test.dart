@@ -28,6 +28,7 @@ import 'package:anc_fabrics/services/whatsapp_launcher.dart';
 import 'package:anc_fabrics/theme/app_colors.dart';
 import 'package:anc_fabrics/widgets/availability_search_card.dart';
 import 'package:anc_fabrics/widgets/custom_bottom_nav.dart';
+import 'package:anc_fabrics/widgets/stock_availability_widgets.dart';
 import 'package:anc_fabrics/widgets/swipe_to_check.dart';
 
 import 'helpers/fake_auth_session_store.dart';
@@ -1477,7 +1478,7 @@ void main() {
 
     testWidgets(
       'initially shows the "No variation checked yet" empty state, the scan '
-      'action, and the contact bar — with no fake results',
+      'action, and no contact bar — with no fake results',
       (tester) async {
         await _pumpStockScreen(tester, 390);
 
@@ -1488,8 +1489,7 @@ void main() {
           find.byKey(const ValueKey('stock-scan-qr-button')),
           findsOneWidget,
         );
-        expect(find.text('Call orders'), findsOneWidget);
-        expect(find.text('WhatsApp'), findsOneWidget);
+        expect(find.byType(OrderContactBar), findsNothing);
         expect(find.textContaining('Variation'), findsNothing);
         expect(find.text('Available'), findsNothing);
         expect(find.text('Out of stock'), findsNothing);
@@ -1871,6 +1871,20 @@ void main() {
   });
 
   group('Call orders / WhatsApp', () {
+    /// The bar lives on the variation page only, so open one from the list.
+    Future<void> openVariationPage(WidgetTester tester) async {
+      await tester.enterText(find.byType(TextField), '1038 01');
+      await tester.tap(find.byIcon(Icons.search_rounded).first);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('variation-1038 01')), findsOneWidget);
+      expect(find.byType(OrderContactBar), findsNothing);
+
+      await tester.tap(find.byKey(const ValueKey('variation-1038 01')));
+      await tester.pumpAndSettle();
+      expect(find.byType(VariationDetailScreen), findsOneWidget);
+      expect(find.byType(OrderContactBar), findsOneWidget);
+    }
+
     testWidgets(
       'Call orders dials the customer\'s region hotline from the verified '
       'Support data',
@@ -1879,10 +1893,12 @@ void main() {
         await _pumpStockScreen(
           tester,
           390,
+          catalogueSearchService: FakeItemCatalogueSearchService()
+            ..defaultResultBuilder = _singleVariationExactMatch,
           authService: _authServiceFor(session: _session(country: 'AE')),
           phoneLauncher: PhoneLauncher(client: client),
         );
-
+        await openVariationPage(tester);
         await tester.tap(
           find.byKey(const ValueKey('stock-call-orders-button')),
         );
@@ -1900,9 +1916,11 @@ void main() {
       await _pumpStockScreen(
         tester,
         390,
+        catalogueSearchService: FakeItemCatalogueSearchService()
+          ..defaultResultBuilder = _singleVariationExactMatch,
         phoneLauncher: PhoneLauncher(client: client),
       );
-
+      await openVariationPage(tester);
       await tester.tap(find.byKey(const ValueKey('stock-call-orders-button')));
       await tester.pump();
 
@@ -1921,10 +1939,12 @@ void main() {
       await _pumpStockScreen(
         tester,
         390,
+        catalogueSearchService: FakeItemCatalogueSearchService()
+          ..defaultResultBuilder = _singleVariationExactMatch,
         authService: _authServiceFor(session: _session(country: 'AE')),
         whatsAppLauncher: WhatsAppLauncher(client: client),
       );
-
+      await openVariationPage(tester);
       await tester.tap(find.byKey(const ValueKey('stock-whatsapp-button')));
       await tester.pump();
 
@@ -1942,6 +1962,8 @@ void main() {
       await _pumpStockScreen(
         tester,
         390,
+        catalogueSearchService: FakeItemCatalogueSearchService()
+          ..defaultResultBuilder = _singleVariationExactMatch,
         authService: _authServiceFor(session: _session(country: 'AE')),
         whatsAppLauncher: WhatsAppLauncher(client: client),
         regionService: const _FixedRegionService([
@@ -1952,7 +1974,7 @@ void main() {
           ),
         ]),
       );
-
+      await openVariationPage(tester);
       await tester.tap(find.byKey(const ValueKey('stock-whatsapp-button')));
       await tester.pumpAndSettle();
 
