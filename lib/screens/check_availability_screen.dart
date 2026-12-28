@@ -9,6 +9,7 @@ import '../navigation/main_bottom_nav.dart';
 import '../services/api_stock_lookup_service.dart';
 import '../services/auth_service.dart';
 import '../services/item_catalogue_search_service.dart';
+import '../services/local_customer_profile_store.dart';
 import '../services/phone_launcher.dart';
 import '../services/stock_lookup_service.dart';
 import '../services/support_region_service.dart';
@@ -79,7 +80,8 @@ class CheckAvailabilityScreen extends StatefulWidget {
     this.regionService = const SupportRegionService(),
     this.phoneLauncher = const PhoneLauncher(),
     this.whatsAppLauncher = const WhatsAppLauncher(),
-    this.swipeToCheckEnabled = false,
+    this.swipeToCheckEnabled = true,
+    this.localProfileStore,
   });
 
   /// Per-variation stock-lookup seam — the same shared [StockLookupService]
@@ -109,9 +111,13 @@ class CheckAvailabilityScreen extends StatefulWidget {
   final WhatsAppLauncher whatsAppLauncher;
 
   /// Whether a row of the list can be pulled to check its stock, with the
-  /// message explaining it. Off for now: stock is checked on the variation
-  /// page, and the list is only searched and scrolled.
+  /// message explaining it. Swiping is how the list checks stock; opening a
+  /// variation shows its page with the order request.
   final bool swipeToCheckEnabled;
+
+  /// Where the customer's full name is kept, for the variation page's
+  /// WhatsApp order message. Defaults to the secure on-device store.
+  final LocalCustomerProfileStore? localProfileStore;
 
   @override
   State<CheckAvailabilityScreen> createState() =>
@@ -146,6 +152,12 @@ class _CheckAvailabilityScreenState extends State<CheckAvailabilityScreen> {
   /// passed to the variation page for its Call orders / WhatsApp numbers.
   /// `null` while unknown.
   SupportRegionData? _region;
+
+  /// The signed-in customer's name (full profile name, else username) and
+  /// Business Central customer number, for the order message. `null` while
+  /// unknown.
+  String? _customerName;
+  String? _customerNo;
 
   _CatalogueSearchUiState _catalogueSearchState = _CatalogueSearchUiState.idle;
 
@@ -243,6 +255,7 @@ class _CheckAvailabilityScreenState extends State<CheckAvailabilityScreen> {
     try {
       final session = await _authService.currentSession();
       final username = session?.username.trim() ?? '';
+      final customerNo = session?.bcCustomerNo?.trim() ?? '';
       final regionId = SupportRegionId.fromCountryIsoCode(session?.country);
       SupportRegionData? region;
       if (regionId != null) {
@@ -260,9 +273,29 @@ class _CheckAvailabilityScreenState extends State<CheckAvailabilityScreen> {
             ? null
             : userInitials(username, fallback: '');
         _region = region;
+        _customerName = username.isEmpty ? null : username;
+        _customerNo = customerNo.isEmpty ? null : customerNo;
       });
+      if (session != null) unawaited(_loadCustomerFullName(session.userId));
     } catch (_) {
       // Display-only lookup; leave initials/region unknown.
+    }
+  }
+
+  /// Replaces the username in the order message with the customer's full
+  /// profile name, when one is kept on the device. Separate from
+  /// [_loadSessionDetails] so a slow secure store never holds up the
+  /// header or the contact numbers.
+  Future<void> _loadCustomerFullName(int userId) async {
+    try {
+      final store =
+          widget.localProfileStore ?? SecureLocalCustomerProfileStore();
+      final profile = await store.load(userId);
+      final fullName = profile?.fullName.trim() ?? '';
+      if (!mounted || fullName.isEmpty) return;
+      setState(() => _customerName = fullName);
+    } catch (_) {
+      // Display-only; the username covers it.
     }
   }
 
@@ -602,6 +635,8 @@ class _CheckAvailabilityScreenState extends State<CheckAvailabilityScreen> {
           firstLookup: _lookupShared,
           initials: _initials,
           region: _region,
+          customerName: _customerName,
+          customerNo: _customerNo,
           phoneLauncher: widget.phoneLauncher,
           whatsAppLauncher: widget.whatsAppLauncher,
           // Sibling checks are kept here, so opening another variation of
@@ -864,9 +899,8 @@ class _CheckAvailabilityScreenState extends State<CheckAvailabilityScreen> {
 /// variation's real description, a dot + availability line and a navy
 /// "View details" button.
 ///
-/// The availability line never sums locations: with exactly one stocked
-/// location it shows that location's own quantity ("22 m available");
-/// with several it shows how many warehouses have stock.
+/// The availability line is the status only ("Available" or "Contact
+/// support"): no locations or quantities are shown in the app.
 class _SimilarFabricCard extends StatelessWidget {
   const _SimilarFabricCard({
     super.key,
@@ -889,27 +923,7 @@ class _SimilarFabricCard extends StatelessWidget {
     final color = level == StockAvailabilityLevel.low
         ? AppColors.stockBadgeLowText
         : AppColors.stockBadgeAvailableText;
-    // Locations that can sell, each judged on its own quantity.
-    final stocked = result.availabilityByLocation
-        .where(
-          (location) =>
-              location.availabilityLevel != StockAvailabilityLevel.outOfStock,
-        )
-        .toList();
-    final String availabilityText;
-    if (stocked.length > 1) {
-      availabilityText = context.t(
-        'stockCheck.availableAcrossWarehouses',
-        params: {'count': '${stocked.length}'},
-      );
-    } else if (stocked.length == 1 &&
-        stocked.single.availabilityLevel == StockAvailabilityLevel.available) {
-      // Business rule: the real figure only above the low-stock ceiling.
-      availabilityText = formatLocationQuantity(context, stocked.single);
-    } else {
-      // Low stock (quantity hidden) — the status label only.
-      availabilityText = stockLevelStyle(context, level).label;
-    }
+    final availabilityText = stockLevelStyle(context, level).label;
 
     return Container(
       width: cardWidth,
@@ -1212,7 +1226,7 @@ class _VariationBlock extends StatelessWidget {
         result is StockLookupSuccess) {
       final level = result.combinedAvailabilityLevel;
       trailing = _StatusBadge(level: level);
-      if (level == StockAvailabilityLevel.outOfStock) {
+      if (level != StockAvailabilityLevel.available) {
         belowLine = _restockLine(context, result.expectedRestockDate);
       }
     } else if (state == _CheckAvailabilityUiState.notFound) {

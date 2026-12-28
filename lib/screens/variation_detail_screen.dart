@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../localization/translations.dart';
 import '../models/business_central/business_central_item_search_group.dart';
@@ -31,12 +32,13 @@ enum _DetailLookupState {
 /// Shows only real data: the variation's exact `itemNo`, catalogue
 /// (`commonItemNo`), description and unit from the catalogue search, plus an
 /// exact-`itemNo` lookup through the shared [StockLookupService] as each
-/// variation is reached:
-/// the combined status badge, each location with its own real remaining
-/// quantity and status (never summed across locations — CLAUDE.md §10;
-/// showing quantities is a product decision of 2026-12-23), how many
-/// locations have stock, any expected restock date, and when it was last
-/// checked.
+/// variation is reached: the status only (Available, Contact support or Out
+/// of stock), any expected restock date, and when it was last checked.
+/// Locations and quantities are never shown in the app.
+///
+/// Below it, the order request: how many meters, an optional note, and
+/// "Place order", which opens WhatsApp to the region's number with a
+/// message carrying the customer, the variation, the meters and the note.
 ///
 /// The fabric photo and fabric specifications have no API data source yet:
 /// the photo box is commented out in build, and the specifications show an
@@ -52,6 +54,8 @@ class VariationDetailScreen extends StatefulWidget {
     this.onVariationChanged,
     this.initials,
     this.region,
+    this.customerName,
+    this.customerNo,
     this.phoneLauncher = const PhoneLauncher(),
     this.whatsAppLauncher = const WhatsAppLauncher(),
     this.similarFabricsBuilder,
@@ -84,6 +88,12 @@ class VariationDetailScreen extends StatefulWidget {
 
   final String? initials;
   final SupportRegionData? region;
+
+  /// The signed-in customer's name and Business Central customer number,
+  /// for the order message. Left out of it while unknown.
+  final String? customerName;
+  final String? customerNo;
+
   final PhoneLauncher phoneLauncher;
   final WhatsAppLauncher whatsAppLauncher;
 
@@ -176,6 +186,10 @@ class _VariationDetailScreenState extends State<VariationDetailScreen> {
           firstLookup: widget.firstLookup,
           showSwipeHint: _variations.length > 1,
           similarFabricsBuilder: widget.similarFabricsBuilder,
+          region: widget.region,
+          customerName: widget.customerName,
+          customerNo: widget.customerNo,
+          whatsAppLauncher: widget.whatsAppLauncher,
         ),
       ),
     );
@@ -193,8 +207,16 @@ class _VariationPage extends StatefulWidget {
     required this.firstLookup,
     required this.showSwipeHint,
     required this.similarFabricsBuilder,
+    required this.region,
+    required this.customerName,
+    required this.customerNo,
+    required this.whatsAppLauncher,
   });
 
+  final SupportRegionData? region;
+  final String? customerName;
+  final String? customerNo;
+  final WhatsAppLauncher whatsAppLauncher;
   final BusinessCentralItemVariation variation;
   final String commonItemNo;
   final StockLookupService stockLookupService;
@@ -289,6 +311,7 @@ class _VariationPageState extends State<_VariationPage>
       onRefresh: _lookup,
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
         child: ResponsiveMaxWidth(
           child: Column(
@@ -313,6 +336,15 @@ class _VariationPageState extends State<_VariationPage>
               _buildIdentity(context),
               const SizedBox(height: 18),
               _buildAvailabilityCard(context),
+              const SizedBox(height: 28),
+              _OrderRequestSection(
+                variation: widget.variation,
+                commonItemNo: widget.commonItemNo,
+                region: widget.region,
+                customerName: widget.customerName,
+                customerNo: widget.customerNo,
+                whatsAppLauncher: widget.whatsAppLauncher,
+              ),
               if (similarFabricsBuilder != null) ...[
                 const SizedBox(height: 24),
                 StockSectionTitle(context.t('stockCheck.similarFabricsTitle')),
@@ -490,18 +522,7 @@ class _VariationPageState extends State<_VariationPage>
   ) {
     final style = stockLevelStyle(context, level);
     final result = _result;
-    final locations = result is StockLookupSuccess
-        ? result.availabilityByLocation
-        : const <StockLocationAvailability>[];
     final scannedAt = result is StockLookupSuccess ? result.scannedAt : null;
-    // A count of locations that can sell (not out of stock / under the
-    // unavailable floor) — never a quantity total.
-    final stockedLocations = locations
-        .where(
-          (location) =>
-              location.availabilityLevel != StockAvailabilityLevel.outOfStock,
-        )
-        .length;
     final restockDate = _restockDate;
     final localizations = MaterialLocalizations.of(context);
 
@@ -551,22 +572,6 @@ class _VariationPageState extends State<_VariationPage>
                             color: style.foreground,
                           ),
                         ),
-                        if (stockedLocations > 0)
-                          Text(
-                            context.t(
-                              stockedLocations == 1
-                                  ? 'stockCheck.availableAcrossOneWarehouse'
-                                  : 'stockCheck.availableAcrossWarehouses',
-                              params: {'count': '$stockedLocations'},
-                            ),
-                            key: const ValueKey(
-                              'variation-detail-warehouse-count',
-                            ),
-                            style: const TextStyle(
-                              fontSize: 13,
-                              color: AppColors.stockMutedText,
-                            ),
-                          ),
                       ],
                     ),
                   ),
@@ -583,31 +588,6 @@ class _VariationPageState extends State<_VariationPage>
                   style: TextStyle(fontSize: 13, color: style.foreground),
                 ),
               ],
-              const SizedBox(height: 14),
-              Text(
-                context.t('scanStock.availabilityByLocationLabel'),
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.grayText,
-                ),
-              ),
-              const SizedBox(height: 8),
-              if (locations.isEmpty)
-                Text(
-                  context.t('stockCheck.noLocations'),
-                  key: const ValueKey('variation-detail-no-locations'),
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: AppColors.grayText,
-                  ),
-                )
-              else
-                for (var i = 0; i < locations.length; i++)
-                  _LocationRow(
-                    key: ValueKey('variation-detail-location-$i'),
-                    availability: locations[i],
-                  ),
             ],
           ),
         ),
@@ -651,85 +631,6 @@ class _AvailabilityShell extends StatelessWidget {
         border: Border.all(color: const Color(0xFFE6E8EE)),
       ),
       child: child,
-    );
-  }
-}
-
-/// One location of the per-location breakdown: the location code (kept
-/// LTR; a localized "Unknown location" when blank) and that location's own
-/// real remaining quantity (e.g. "22 m available"), coloured by its own
-/// status — "Out of stock" when nothing remains there.
-class _LocationRow extends StatelessWidget {
-  const _LocationRow({super.key, required this.availability});
-
-  final StockLocationAvailability availability;
-
-  @override
-  Widget build(BuildContext context) {
-    final code = availability.locationCode.trim();
-    final style = stockLevelStyle(context, availability.availabilityLevel);
-    return Container(
-      margin: const EdgeInsets.only(bottom: 6),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: AppColors.surface.withValues(alpha: 0.85),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        children: [
-          const Icon(
-            Icons.warehouse_outlined,
-            size: 18,
-            color: AppColors.grayText,
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: code.isEmpty
-                ? Text(
-                    context.t('scanStock.unknownLocationLabel'),
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textNavy,
-                    ),
-                  )
-                : Directionality(
-                    textDirection: TextDirection.ltr,
-                    child: Text(
-                      code,
-                      textAlign: Directionality.of(context) == TextDirection.rtl
-                          ? TextAlign.right
-                          : TextAlign.left,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.textNavy,
-                      ),
-                    ),
-                  ),
-          ),
-          const SizedBox(width: 10),
-          Flexible(
-            child: Text(
-              // Business rule: the real figure only for an available
-              // location; low-stock and unavailable locations show their
-              // status label, never the quantity.
-              availability.availabilityLevel == StockAvailabilityLevel.available
-                  ? formatLocationQuantity(context, availability)
-                  : style.label,
-              key: ValueKey(
-                'variation-detail-location-status-${style.keySuffix}',
-              ),
-              textAlign: TextAlign.end,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: style.foreground,
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }
@@ -782,6 +683,415 @@ class _SpecificationsCard extends StatelessWidget {
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// The order request on a variation page, in the Stock tab's design: how
+/// many meters (typed, or one of the 1 / 5 / 10 / 20 m choices), an
+/// optional note, and "Place order".
+///
+/// "Place order" opens WhatsApp to the customer's region number with the
+/// request written out for them to send: who they are, the variation, the
+/// meters and the note. Nothing is sent by the app itself.
+class _OrderRequestSection extends StatefulWidget {
+  const _OrderRequestSection({
+    required this.variation,
+    required this.commonItemNo,
+    required this.region,
+    required this.customerName,
+    required this.customerNo,
+    required this.whatsAppLauncher,
+  });
+
+  final BusinessCentralItemVariation variation;
+  final String commonItemNo;
+  final SupportRegionData? region;
+  final String? customerName;
+  final String? customerNo;
+  final WhatsAppLauncher whatsAppLauncher;
+
+  @override
+  State<_OrderRequestSection> createState() => _OrderRequestSectionState();
+}
+
+class _OrderRequestSectionState extends State<_OrderRequestSection> {
+  static const List<int> _presets = [1, 5, 10, 20];
+
+  /// At most five digits, optionally with up to two decimals.
+  static final RegExp _quantityPattern = RegExp(r'^\d{0,5}([.]\d{0,2})?$');
+
+  final TextEditingController _quantity = TextEditingController();
+  final TextEditingController _note = TextEditingController();
+  final FocusNode _quantityFocus = FocusNode();
+  bool _isLaunching = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Keeps the selected choice in step with what is typed.
+    _quantity.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _quantity.dispose();
+    _note.dispose();
+    _quantityFocus.dispose();
+    super.dispose();
+  }
+
+  double? get _quantityValue {
+    final value = double.tryParse(_quantity.text);
+    return value == null || value <= 0 ? null : value;
+  }
+
+  /// Accepts Arabic-Indic digits and decimal separators as typed on an
+  /// Arabic keyboard, stored as Western digits with a "." separator.
+  static TextEditingValue _formatQuantity(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final buffer = StringBuffer();
+    for (final rune in newValue.text.runes) {
+      if (rune >= 0x0660 && rune <= 0x0669) {
+        buffer.writeCharCode(0x30 + rune - 0x0660);
+      } else if (rune >= 0x06F0 && rune <= 0x06F9) {
+        buffer.writeCharCode(0x30 + rune - 0x06F0);
+      } else if (rune == 0x2C || rune == 0x066B) {
+        buffer.write('.');
+      } else {
+        buffer.writeCharCode(rune);
+      }
+    }
+    final text = buffer.toString();
+    if (!_quantityPattern.hasMatch(text)) return oldValue;
+    return TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+  }
+
+  String _formatNumber(double value) => value == value.roundToDouble()
+      ? value.round().toString()
+      : value
+            .toStringAsFixed(2)
+            .replaceFirst(RegExp(r'0+$'), '')
+            .replaceFirst(RegExp(r'\.$'), '');
+
+  void _showSnackBar(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  /// The WhatsApp message, in the app's language.
+  String _buildMessage(double quantity) {
+    final name = widget.customerName?.trim() ?? '';
+    final customerNo = widget.customerNo?.trim() ?? '';
+    final description = widget.variation.description?.trim() ?? '';
+    final note = _note.text.trim();
+    return [
+      if (name.isEmpty)
+        context.t('stockCheck.orderMessageGreetingNoName')
+      else if (customerNo.isEmpty)
+        context.t('stockCheck.orderMessageGreeting', params: {'name': name})
+      else
+        context.t(
+          'stockCheck.orderMessageGreetingWithNo',
+          params: {'name': name, 'customerNo': customerNo},
+        ),
+      context.t(
+        'stockCheck.orderMessageRequest',
+        params: {
+          'quantity': _formatNumber(quantity),
+          'itemNo': widget.variation.itemNo,
+        },
+      ),
+      if (description.isNotEmpty)
+        context.t(
+          'stockCheck.orderMessageFabric',
+          params: {'description': description},
+        ),
+      context.t(
+        'stockCheck.orderMessageCatalogue',
+        params: {'code': widget.commonItemNo},
+      ),
+      if (note.isNotEmpty)
+        context.t('stockCheck.orderMessageNote', params: {'note': note}),
+    ].join('\n');
+  }
+
+  Future<void> _placeOrder() async {
+    if (_isLaunching) return;
+    final quantity = _quantityValue;
+    if (quantity == null) {
+      _showSnackBar(context.t('stockCheck.orderQuantityRequired'));
+      _quantityFocus.requestFocus();
+      return;
+    }
+    final region = widget.region;
+    final number = region?.whatsappNumber;
+    if (region == null || number == null || number.trim().isEmpty) {
+      _showSnackBar(
+        region == null
+            ? context.t('stockCheck.whatsappUnavailable')
+            : context.t(
+                'support.whatsappUnavailable',
+                params: {'region': region.id.localizedName(context)},
+              ),
+      );
+      return;
+    }
+    FocusScope.of(context).unfocus();
+    setState(() => _isLaunching = true);
+    try {
+      final result = await widget.whatsAppLauncher.open(
+        number,
+        text: _buildMessage(quantity),
+      );
+      if (!mounted) return;
+      if (!result.succeeded) {
+        _showSnackBar(
+          context.t(
+            'support.whatsappOpenFailed',
+            params: {'region': region.id.localizedName(context)},
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isLaunching = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const labelStyle = TextStyle(
+      fontSize: 15,
+      fontWeight: FontWeight.w500,
+      color: AppColors.stockMutedText,
+    );
+    final selected = _quantityValue;
+    return Column(
+      key: const ValueKey('variation-order-request'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          context.t('stockCheck.orderQuantityTitle'),
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            fontSize: 17,
+            fontWeight: FontWeight.w500,
+            color: AppColors.stockMutedText,
+          ),
+        ),
+        const SizedBox(height: 12),
+        GestureDetector(
+          onTap: _quantityFocus.requestFocus,
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 18),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(color: const Color(0xFFEDEDF0)),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x0A0F1F4B),
+                  blurRadius: 12,
+                  offset: Offset(0, 4),
+                ),
+              ],
+            ),
+            child: Column(
+              children: [
+                TextField(
+                  key: const ValueKey('variation-order-quantity'),
+                  controller: _quantity,
+                  focusNode: _quantityFocus,
+                  textAlign: TextAlign.center,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  textInputAction: TextInputAction.done,
+                  inputFormatters: const [
+                    TextInputFormatter.withFunction(_formatQuantity),
+                  ],
+                  style: const TextStyle(
+                    fontSize: 52,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.stockNavy,
+                  ),
+                  decoration: InputDecoration(
+                    hintText: context.t('stockCheck.orderQuantityHint'),
+                    hintStyle: const TextStyle(
+                      fontSize: 40,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFFC3C7D1),
+                    ),
+                    border: InputBorder.none,
+                    isDense: true,
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  context.t('stockCheck.orderQuantityUnit'),
+                  style: const TextStyle(
+                    fontSize: 17,
+                    color: AppColors.stockMutedText,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        Text(context.t('stockCheck.orderPresetsLabel'), style: labelStyle),
+        const SizedBox(height: 8),
+        Container(
+          padding: const EdgeInsets.all(5),
+          decoration: BoxDecoration(
+            color: const Color(0xFFECEFF5),
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Row(
+            children: [
+              for (final preset in _presets)
+                Expanded(
+                  child: _PresetChoice(
+                    key: ValueKey('variation-order-preset-$preset'),
+                    label: context.t(
+                      'stockCheck.orderPreset',
+                      params: {'quantity': '$preset'},
+                    ),
+                    selected: selected == preset,
+                    onTap: () {
+                      _quantity.text = '$preset';
+                      FocusScope.of(context).unfocus();
+                    },
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 20),
+        Text(context.t('stockCheck.orderNoteLabel'), style: labelStyle),
+        const SizedBox(height: 8),
+        TextField(
+          key: const ValueKey('variation-order-note'),
+          controller: _note,
+          minLines: 2,
+          maxLines: 4,
+          maxLength: 500,
+          textCapitalization: TextCapitalization.sentences,
+          style: const TextStyle(fontSize: 16, color: AppColors.stockNavy),
+          decoration: InputDecoration(
+            hintText: context.t('stockCheck.orderNoteHint'),
+            hintStyle: const TextStyle(color: AppColors.stockMutedText),
+            counterText: '',
+            filled: true,
+            fillColor: AppColors.surface,
+            contentPadding: const EdgeInsets.all(16),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(18),
+              borderSide: const BorderSide(color: Color(0xFFE6E8EE)),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(18),
+              borderSide: const BorderSide(
+                color: AppColors.stockNavy,
+                width: 1.5,
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 18),
+        SizedBox(
+          height: 56,
+          child: FilledButton(
+            key: const ValueKey('variation-order-place'),
+            onPressed: _isLaunching ? null : _placeOrder,
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.stockNavy,
+              foregroundColor: Colors.white,
+              disabledBackgroundColor: AppColors.stockNavy.withValues(
+                alpha: 0.6,
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              textStyle: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Flexible(
+                  child: Text(
+                    context.t('stockCheck.placeOrder'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                // Mirrors itself in right-to-left layouts.
+                const Icon(
+                  Icons.arrow_forward_rounded,
+                  color: AppColors.headerGold,
+                  size: 22,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// One of the quick meter choices, filled navy when it matches the
+/// quantity entered.
+class _PresetChoice extends StatelessWidget {
+  const _PresetChoice({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: selected ? AppColors.stockNavy : Colors.transparent,
+        borderRadius: BorderRadius.circular(999),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(999),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Center(
+              child: Text(
+                label,
+                maxLines: 1,
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                  color: selected ? Colors.white : AppColors.stockNavy,
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

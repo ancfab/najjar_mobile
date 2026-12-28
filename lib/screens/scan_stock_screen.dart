@@ -969,7 +969,8 @@ class _LookupMessagePanel extends StatelessWidget {
 
 // Responsive result card shown after a successful lookup: only the fields
 // actually present in [result], the technical code/item number kept LTR, the
-// per-location/unit availability breakdown, and a "Scan again" action.
+// overall availability status (no locations or quantities are shown in the
+// app), and a "Scan again" action.
 class _StockResultCard extends StatelessWidget {
   const _StockResultCard({required this.result, required this.onScanAgain});
 
@@ -979,7 +980,7 @@ class _StockResultCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final rows = _rows(context);
-    final availability = result.availabilityByLocation;
+    final level = result.combinedAvailabilityLevel;
 
     return Container(
       key: const ValueKey('scan-stock-result-card'),
@@ -1017,30 +1018,11 @@ class _StockResultCard extends StatelessWidget {
             _ResultRow(data: row),
             const SizedBox(height: AppSpacing.sm),
           ],
-          if (availability.isNotEmpty) ...[
-            Text(
-              context.t('scanStock.availabilityByLocationLabel'),
-              style: AppTypography.bodySecondary.copyWith(
-                color: Colors.white60,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Column(
-              key: const ValueKey('scan-stock-availability-section'),
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (var i = 0; i < availability.length; i++) ...[
-                  _LocationAvailabilityRow(
-                    key: ValueKey('scan-stock-availability-row-$i'),
-                    availability: availability[i],
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                ],
-              ],
-            ),
-          ],
-          if (result.combinedAvailabilityLevel ==
-                  StockAvailabilityLevel.outOfStock &&
+          _AvailabilityStatusRow(
+            key: const ValueKey('scan-stock-availability-status'),
+            level: level,
+          ),
+          if (level != StockAvailabilityLevel.available &&
               result.expectedRestockDate != null) ...[
             const SizedBox(height: AppSpacing.sm),
             Container(
@@ -1108,107 +1090,50 @@ class _StockResultCard extends StatelessWidget {
   }
 }
 
-// One row of the per-location/unit availability breakdown: the location
-// code (or a localized "Unknown location" fallback when empty) and a
-// localized "available"/"contact support" status label — never the actual
-// remaining quantity, which must not be exposed to the user — kept LTR since
-// the location code is a technical identifier.
-//
-// The MT threshold rule (`StockLocationAvailability.isLowStockInMeters`)
-// only applies to meters entries — see [StockLocationAvailability
-// .isMeasuredInMeters]'s doc comment for why `!isLowStockInMeters` must
-// never be read as "available, render green": that's also `true` for a
-// non-MT entry, which must keep its original/default styling instead of
-// picking up a green background. So the row only gets a colored background
-// for an MT entry — yellow (contact-support warning) at/below the
-// threshold, green (available) above it; any other unit of measure renders
-// with no background, exactly as before this MT-specific feature existed.
-class _LocationAvailabilityRow extends StatelessWidget {
-  const _LocationAvailabilityRow({super.key, required this.availability});
+// The overall availability status, in the scanner's three colour bands:
+// green (available), yellow (contact support) or red (out of stock). No
+// location or quantity is shown.
+class _AvailabilityStatusRow extends StatelessWidget {
+  const _AvailabilityStatusRow({super.key, required this.level});
 
-  final StockLocationAvailability availability;
+  final StockAvailabilityLevel level;
 
   @override
   Widget build(BuildContext context) {
-    final isMeters = availability.isMeasuredInMeters;
-    final isLowStock = availability.isLowStockInMeters;
-    final locationCode = availability.locationCode;
-    final hasLocationCode = locationCode.isNotEmpty;
-    final locationLabel = hasLocationCode
-        ? locationCode
-        : context.t('scanStock.unknownLocationLabel');
-    final isUnavailable = availability.isUnavailableInMeters;
-    final availableText = isUnavailable
-        ? context.t('home.stockOutOfStock')
-        : (isLowStock
-              ? context.t('common.contactSupportForInquiries')
-              : context.t('common.available'));
-
-    // Three meters bands, matching the Home card's pill: red below the
-    // unavailable floor, yellow through the low-stock band, green above it.
-    final Color? backgroundColor = !isMeters
-        ? null
-        : (isUnavailable
-              ? AppColors.stockOutBg
-              : (isLowStock ? AppColors.warningYellow : AppColors.mint));
-    final foregroundColor = !isMeters
-        ? Colors.white60
-        : (isUnavailable
-              ? AppColors.stockOutText
-              : (isLowStock ? AppColors.darkAmber : AppColors.darkTeal));
-    final quantityForegroundColor = !isMeters ? Colors.white : foregroundColor;
-
-    final row = Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: hasLocationCode
-              ? Directionality(
-                  textDirection: TextDirection.ltr,
-                  child: Text(
-                    locationLabel,
-                    style: AppTypography.bodySecondary.copyWith(
-                      color: foregroundColor,
-                      fontWeight: isMeters ? FontWeight.w600 : null,
-                    ),
-                  ),
-                )
-              : Text(
-                  locationLabel,
-                  style: AppTypography.bodySecondary.copyWith(
-                    color: foregroundColor,
-                    fontWeight: isMeters ? FontWeight.w600 : null,
-                  ),
-                ),
-        ),
-        const SizedBox(width: AppSpacing.md),
-        Expanded(
-          child: Directionality(
-            textDirection: TextDirection.ltr,
-            child: Text(
-              availableText,
-              textAlign: TextAlign.end,
-              style: AppTypography.body.copyWith(
-                color: quantityForegroundColor,
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-
-    if (!isMeters) return row;
-
+    final (label, background, foreground) = switch (level) {
+      StockAvailabilityLevel.available => (
+        context.t('common.available'),
+        AppColors.mint,
+        AppColors.darkTeal,
+      ),
+      StockAvailabilityLevel.low => (
+        context.t('common.contactSupportForInquiries'),
+        AppColors.warningYellow,
+        AppColors.darkAmber,
+      ),
+      StockAvailabilityLevel.outOfStock => (
+        context.t('home.stockOutOfStock'),
+        AppColors.stockOutBg,
+        AppColors.stockOutText,
+      ),
+    };
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.md,
         vertical: AppSpacing.sm,
       ),
       decoration: BoxDecoration(
-        color: backgroundColor,
+        color: background,
         borderRadius: BorderRadius.circular(8),
       ),
-      child: row,
+      child: Text(
+        label,
+        textAlign: TextAlign.center,
+        style: AppTypography.body.copyWith(
+          color: foreground,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
     );
   }
 }

@@ -202,40 +202,6 @@ stockLevelStyle(BuildContext context, StockAvailabilityLevel level) {
   };
 }
 
-/// Formats one location's remaining quantity for display, e.g.
-/// "22 m available": the real figure as returned (whole numbers without
-/// decimals, otherwise up to two decimals), with the unit of measure — `MT`
-/// (the confirmed meters code) shown as the localized "m", every other
-/// unit code shown exactly as returned.
-///
-/// Product decision (2026-12-23): the Stock tab shows real per-location
-/// quantities. Each location is formatted on its own — never summed across
-/// locations (CLAUDE.md §10).
-String formatLocationQuantity(
-  BuildContext context,
-  StockLocationAvailability availability,
-) {
-  final quantity = availability.remainingQuantity;
-  final String number;
-  if (quantity == quantity.roundToDouble()) {
-    number = quantity.round().toString();
-  } else {
-    number = quantity
-        .toStringAsFixed(2)
-        .replaceFirst(RegExp(r'0+$'), '')
-        .replaceFirst(RegExp(r'\.$'), '');
-  }
-  final unit = availability.isMeasuredInMeters
-      ? context.t('stockCheck.unitMeters')
-      : availability.unitOfMeasureCode;
-  return context
-      .t(
-        'stockCheck.quantityAvailable',
-        params: {'quantity': number, 'unit': unit},
-      )
-      .trim();
-}
-
 /// Rounded, soft-tinted availability badge ("Available", "Contact Support
 /// for inquiries", "Out of stock").
 class StockStatusBadge extends StatelessWidget {

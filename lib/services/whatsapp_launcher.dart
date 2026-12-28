@@ -49,9 +49,13 @@ class WhatsAppLauncher {
   /// are stored. An already-international [rawNumber] keeps its own country
   /// code regardless, and without [dialCode] a local number still resolves
   /// to [WhatsAppLaunchOutcome.unavailable] rather than a guessed country.
+  ///
+  /// A non-empty [text] is prefilled as the chat's message, for the user to
+  /// review and send themselves.
   Future<WhatsAppLaunchResult> open(
     String? rawNumber, {
     String? dialCode,
+    String? text,
   }) async {
     final normalized = dialCode == null
         ? normalizeWhatsAppNumber(rawNumber)
@@ -60,7 +64,11 @@ class WhatsAppLauncher {
       return const WhatsAppLaunchResult(WhatsAppLaunchOutcome.unavailable);
     }
 
-    final nativeUri = Uri.parse('whatsapp://send?phone=$normalized');
+    // Spaces as %20, not '+', which WhatsApp would show literally.
+    final message = text == null || text.trim().isEmpty
+        ? ''
+        : '&text=${Uri.encodeComponent(text)}';
+    final nativeUri = Uri.parse('whatsapp://send?phone=$normalized$message');
     try {
       if (await _client.launch(nativeUri)) {
         return WhatsAppLaunchResult(
@@ -72,7 +80,11 @@ class WhatsAppLauncher {
       debugPrint('WhatsApp native launch failed, trying web fallback: $error');
     }
 
-    final webUri = Uri.parse('https://wa.me/$normalized');
+    final webUri = Uri.parse(
+      message.isEmpty
+          ? 'https://wa.me/$normalized'
+          : 'https://wa.me/$normalized?${message.substring(1)}',
+    );
     try {
       if (await _client.launch(webUri)) {
         return WhatsAppLaunchResult(

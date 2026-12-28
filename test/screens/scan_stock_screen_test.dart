@@ -93,7 +93,7 @@ const _recentScanEmptyKey = ValueKey('scan-stock-recent-scan-empty');
 const _recentScanSummaryKey = ValueKey('scan-stock-recent-scan-summary');
 
 /// A [StockLookupSuccess] fixture with every optional field populated,
-/// including a two-location availability breakdown.
+/// including two inventory locations (never shown by name).
 StockLookupSuccess _fullSuccess(String rawCode) => StockLookupSuccess(
   rawCode,
   scannedAt: DateTime.utc(2026, 7, 31, 10),
@@ -644,40 +644,23 @@ void main() {
       expect(find.byKey(_resultCardKey), findsOneWidget);
       expect(find.text('Egyptian Cotton Sateen (600TC)'), findsOneWidget);
       expect(find.text('ITEM-0042'), findsWidgets);
-      expect(
-        find.byKey(const ValueKey('scan-stock-availability-section')),
-        findsOneWidget,
-      );
-      expect(find.text('BEIRUT'), findsOneWidget);
-      // BEIRUT's 150 MT is above the 100 m low-stock threshold: shown as
-      // "Available" only — the exact quantity must never be rendered.
+      // One overall status — no location names and no quantities.
+      expect(find.text('BEIRUT'), findsNothing);
+      expect(find.text('TRIPOLI'), findsNothing);
       expect(find.text('Available'), findsOneWidget);
-      expect(find.text('TRIPOLI'), findsOneWidget);
-      // TRIPOLI's 20 MT is at/below the 100 m low-stock threshold: the exact
-      // quantity must not be shown, only the localized contact-support copy.
-      expect(find.text('For more information, please contact the orders department.'), findsOneWidget);
       expect(find.textContaining('150'), findsNothing);
       expect(find.textContaining('20 MT'), findsNothing);
-
-      final beirutRowContainer = tester.widget<Container>(
-        find.descendant(
-          of: find.byKey(const ValueKey('scan-stock-availability-row-0')),
-          matching: find.byType(Container),
-        ),
+      final statusContainer = tester.widget<Container>(
+        find
+            .descendant(
+              of: find.byKey(const ValueKey('scan-stock-availability-status')),
+              matching: find.byType(Container),
+            )
+            .first,
       );
       expect(
-        (beirutRowContainer.decoration as BoxDecoration).color,
+        (statusContainer.decoration as BoxDecoration).color,
         AppColors.mint,
-      );
-      final tripoliRowContainer = tester.widget<Container>(
-        find.descendant(
-          of: find.byKey(const ValueKey('scan-stock-availability-row-1')),
-          matching: find.byType(Container),
-        ),
-      );
-      expect(
-        (tripoliRowContainer.decoration as BoxDecoration).color,
-        AppColors.warningYellow,
       );
     });
 
@@ -706,10 +689,8 @@ void main() {
       expect(find.text('ITEM-1'), findsWidgets);
       expect(find.text('Batch / Reference'), findsNothing);
       expect(find.text('Item / Fabric'), findsNothing);
-      expect(
-        find.byKey(const ValueKey('scan-stock-availability-section')),
-        findsNothing,
-      );
+      // With no inventory rows the item is out of stock.
+      expect(find.text('Currently unavailable'), findsOneWidget);
     });
 
     group('Low-stock (10-50 m) hides the quantity', () {
@@ -755,10 +736,14 @@ void main() {
         );
         expect(find.textContaining('9'), findsNothing);
         final rowContainer = tester.widget<Container>(
-          find.descendant(
-            of: find.byKey(const ValueKey('scan-stock-availability-row-0')),
-            matching: find.byType(Container),
-          ),
+          find
+              .descendant(
+                of: find.byKey(
+                  const ValueKey('scan-stock-availability-status'),
+                ),
+                matching: find.byType(Container),
+              )
+              .first,
         );
         expect(
           (rowContainer.decoration as BoxDecoration).color,
@@ -770,14 +755,23 @@ void main() {
           'with a yellow row background', (tester) async {
         await pumpWithQuantity(tester, 10);
 
-        expect(find.text('For more information, please contact the orders department.'), findsOneWidget);
+        expect(
+          find.text(
+            'For more information, please contact the orders department.',
+          ),
+          findsOneWidget,
+        );
         expect(find.text('Available'), findsNothing);
         expect(find.textContaining('10'), findsNothing);
         final rowContainer = tester.widget<Container>(
-          find.descendant(
-            of: find.byKey(const ValueKey('scan-stock-availability-row-0')),
-            matching: find.byType(Container),
-          ),
+          find
+              .descendant(
+                of: find.byKey(
+                  const ValueKey('scan-stock-availability-status'),
+                ),
+                matching: find.byType(Container),
+              )
+              .first,
         );
         expect(
           (rowContainer.decoration as BoxDecoration).color,
@@ -789,14 +783,23 @@ void main() {
           'quantity, with a yellow row background', (tester) async {
         await pumpWithQuantity(tester, 50);
 
-        expect(find.text('For more information, please contact the orders department.'), findsOneWidget);
+        expect(
+          find.text(
+            'For more information, please contact the orders department.',
+          ),
+          findsOneWidget,
+        );
         expect(find.text('Available'), findsNothing);
         expect(find.textContaining('50'), findsNothing);
         final rowContainer = tester.widget<Container>(
-          find.descendant(
-            of: find.byKey(const ValueKey('scan-stock-availability-row-0')),
-            matching: find.byType(Container),
-          ),
+          find
+              .descendant(
+                of: find.byKey(
+                  const ValueKey('scan-stock-availability-status'),
+                ),
+                matching: find.byType(Container),
+              )
+              .first,
         );
         expect(
           (rowContainer.decoration as BoxDecoration).color,
@@ -810,12 +813,21 @@ void main() {
 
         expect(find.text('Available'), findsOneWidget);
         expect(find.textContaining('50.01'), findsNothing);
-        expect(find.text('For more information, please contact the orders department.'), findsNothing);
-        final rowContainer = tester.widget<Container>(
-          find.descendant(
-            of: find.byKey(const ValueKey('scan-stock-availability-row-0')),
-            matching: find.byType(Container),
+        expect(
+          find.text(
+            'For more information, please contact the orders department.',
           ),
+          findsNothing,
+        );
+        final rowContainer = tester.widget<Container>(
+          find
+              .descendant(
+                of: find.byKey(
+                  const ValueKey('scan-stock-availability-status'),
+                ),
+                matching: find.byType(Container),
+              )
+              .first,
         );
         expect(
           (rowContainer.decoration as BoxDecoration).color,
@@ -829,12 +841,21 @@ void main() {
 
         expect(find.text('Available'), findsOneWidget);
         expect(find.textContaining('150'), findsNothing);
-        expect(find.text('For more information, please contact the orders department.'), findsNothing);
-        final rowContainer = tester.widget<Container>(
-          find.descendant(
-            of: find.byKey(const ValueKey('scan-stock-availability-row-0')),
-            matching: find.byType(Container),
+        expect(
+          find.text(
+            'For more information, please contact the orders department.',
           ),
+          findsNothing,
+        );
+        final rowContainer = tester.widget<Container>(
+          find
+              .descendant(
+                of: find.byKey(
+                  const ValueKey('scan-stock-availability-status'),
+                ),
+                matching: find.byType(Container),
+              )
+              .first,
         );
         expect(
           (rowContainer.decoration as BoxDecoration).color,
@@ -843,9 +864,8 @@ void main() {
       });
 
       testWidgets('a non-meters unit at or below 100 shows Available '
-          'without its quantity, and keeps the default (no colored) row '
-          'background — the MT threshold/green-yellow visual rule must not '
-          'apply to it (the threshold is meters-specific)', (tester) async {
+          'without its quantity — the meters thresholds do not apply to '
+          'it', (tester) async {
         final scanner = FakeBarcodeScannerController();
         final lookup = FakeStockLookupService()
           ..defaultResultBuilder = (code) => StockLookupSuccess(
@@ -872,23 +892,21 @@ void main() {
 
         expect(find.text('Available'), findsOneWidget);
         expect(find.textContaining('15'), findsNothing);
-        expect(find.text('For more information, please contact the orders department.'), findsNothing);
-        // No MT-threshold styling: the row must not be wrapped in the
-        // colored Container that MT rows get — it must not "become green"
-        // just because it isn't low stock.
         expect(
-          find.descendant(
-            of: find.byKey(const ValueKey('scan-stock-availability-row-0')),
-            matching: find.byType(Container),
+          find.text(
+            'For more information, please contact the orders department.',
           ),
           findsNothing,
         );
+        // One overall status, shown like any other available item.
+        expect(
+          find.byKey(const ValueKey('scan-stock-availability-status')),
+          findsOneWidget,
+        );
       });
 
-      testWidgets('a non-meters unit above 100 also keeps the default (no '
-          'colored) row background — never green from this feature', (
-        tester,
-      ) async {
+      testWidgets('a non-meters unit above 100 shows Available without its '
+          'quantity', (tester) async {
         final scanner = FakeBarcodeScannerController();
         final lookup = FakeStockLookupService()
           ..defaultResultBuilder = (code) => StockLookupSuccess(
@@ -915,12 +933,10 @@ void main() {
 
         expect(find.text('Available'), findsOneWidget);
         expect(find.textContaining('20 PCS'), findsNothing);
+        // One overall status, shown like any other available item.
         expect(
-          find.descendant(
-            of: find.byKey(const ValueKey('scan-stock-availability-row-0')),
-            matching: find.byType(Container),
-          ),
-          findsNothing,
+          find.byKey(const ValueKey('scan-stock-availability-status')),
+          findsOneWidget,
         );
       });
     });

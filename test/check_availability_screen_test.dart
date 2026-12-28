@@ -14,6 +14,7 @@ import 'package:http/http.dart' as http;
 import 'package:anc_fabrics/localization/app_translations_delegate.dart';
 import 'package:anc_fabrics/models/auth/auth_session.dart';
 import 'package:anc_fabrics/models/business_central/business_central_item_search_group.dart';
+import 'package:anc_fabrics/models/local_customer_profile.dart';
 import 'package:anc_fabrics/models/support_region.dart';
 import 'package:anc_fabrics/screens/check_availability_screen.dart';
 import 'package:anc_fabrics/screens/scan_stock_screen.dart';
@@ -21,6 +22,7 @@ import 'package:anc_fabrics/screens/variation_detail_screen.dart';
 import 'package:anc_fabrics/services/anc_api_client.dart';
 import 'package:anc_fabrics/services/auth_service.dart';
 import 'package:anc_fabrics/services/item_catalogue_search_service.dart';
+import 'package:anc_fabrics/services/local_customer_profile_store.dart';
 import 'package:anc_fabrics/services/phone_launcher.dart';
 import 'package:anc_fabrics/services/stock_lookup_service.dart';
 import 'package:anc_fabrics/services/support_region_service.dart';
@@ -34,6 +36,7 @@ import 'package:anc_fabrics/widgets/swipe_to_check.dart';
 
 import 'helpers/fake_auth_session_store.dart';
 import 'helpers/fake_item_catalogue_search_service.dart';
+import 'helpers/fake_local_customer_profile_store.dart';
 import 'helpers/fake_stock_lookup_service.dart';
 import 'helpers/fake_url_launcher_client.dart';
 
@@ -59,7 +62,11 @@ AuthService _authServiceFor({AuthSession? session}) {
   );
 }
 
-AuthSession _session({String country = 'AE', String username = 'Mona Tarek'}) {
+AuthSession _session({
+  String country = 'AE',
+  String username = 'Mona Tarek',
+  String? bcCustomerNo,
+}) {
   return AuthSession(
     token: 'synthetic-id|synthetic-secret',
     userId: 7,
@@ -68,6 +75,7 @@ AuthSession _session({String country = 'AE', String username = 'Mona Tarek'}) {
     country: country,
     clientId: 'ANCNAJJAR',
     mustChangePassword: false,
+    bcCustomerNo: bcCustomerNo,
   );
 }
 
@@ -173,6 +181,7 @@ Future<void> _pumpStockScreen(
   Locale locale = const Locale('en'),
   double height = 800,
   bool swipeToCheckEnabled = true,
+  LocalCustomerProfileStore? localProfileStore,
 }) async {
   tester.view.physicalSize = Size(width, height);
   tester.view.devicePixelRatio = 1.0;
@@ -199,6 +208,7 @@ Future<void> _pumpStockScreen(
         phoneLauncher: phoneLauncher ?? const PhoneLauncher(),
         whatsAppLauncher: whatsAppLauncher ?? const WhatsAppLauncher(),
         swipeToCheckEnabled: swipeToCheckEnabled,
+        localProfileStore: localProfileStore ?? FakeLocalCustomerProfileStore(),
       ),
     ),
   );
@@ -1574,7 +1584,7 @@ void main() {
         await tester.enterText(find.byType(TextField), 'ITEM-SIM');
         await tester.tap(find.byIcon(Icons.search_rounded));
         await tester.pumpAndSettle();
-        expect(find.text('Similar fabrics in stock'), findsNothing);
+        expect(find.text('Suggested fabrics'), findsNothing);
         await _swipeAll(tester);
 
         expect(find.text('No variation checked yet'), findsNothing);
@@ -1583,7 +1593,7 @@ void main() {
           200,
           scrollable: find.byType(Scrollable).first,
         );
-        expect(find.text('Similar fabrics in stock'), findsOneWidget);
+        expect(find.text('Suggested fabrics'), findsOneWidget);
         expect(
           find.text('No similar fabrics in stock to suggest.'),
           findsOneWidget,
@@ -1697,12 +1707,12 @@ void main() {
 
       testWidgets(
         'when a variation is out of stock, its in-stock catalogue siblings '
-        'appear as cards with no image box, real description, per-location '
-        'availability and a View details button',
+        'appear as cards with no image box, real description, the status '
+        'only (no locations or meters) and a View details button',
         (tester) async {
           await pumpCatalogue(tester);
 
-          expect(find.text('Similar fabrics in stock'), findsOneWidget);
+          expect(find.text('Suggested fabrics'), findsOneWidget);
           // The out-of-stock variation is never offered as a card.
           expect(
             find.byKey(const ValueKey('similar-fabric-200203')),
@@ -1734,25 +1744,20 @@ void main() {
           expect(find.text('Matching texture'), findsWidgets);
           expect(find.text('View details'), findsNWidgets(2));
 
-          // One stocked location → that location's own quantity.
-          expect(
-            tester
-                .widget<Text>(
-                  find.byKey(const ValueKey('similar-fabric-quantity-200209')),
-                )
-                .data,
-            '72 m available',
-          );
-          // Several locations → a warehouse count, never 60 + 80 = 140.
-          expect(
-            tester
-                .widget<Text>(
-                  find.byKey(const ValueKey('similar-fabric-quantity-200211')),
-                )
-                .data,
-            'Available across 2 warehouses',
-          );
+          // The status only: never a location's meters or a warehouse count.
+          for (final itemNo in ['200209', '200211']) {
+            expect(
+              tester
+                  .widget<Text>(
+                    find.byKey(ValueKey('similar-fabric-quantity-$itemNo')),
+                  )
+                  .data,
+              'Available',
+            );
+          }
+          expect(find.textContaining('72'), findsNothing);
           expect(find.textContaining('140'), findsNothing);
+          expect(find.textContaining('warehouse'), findsNothing);
           expect(tester.takeException(), isNull);
         },
       );
@@ -1811,7 +1816,7 @@ void main() {
           expect(find.byKey(const ValueKey('variation-200209')), findsNothing);
           expect(find.byKey(const ValueKey('variation-200211')), findsNothing);
           // …it is offered as "Similar fabrics in stock" cards instead.
-          expect(find.text('Similar fabrics in stock'), findsOneWidget);
+          expect(find.text('Suggested fabrics'), findsOneWidget);
           expect(
             find.byKey(const ValueKey('similar-fabric-200203')),
             findsNothing,
@@ -1824,7 +1829,7 @@ void main() {
             find.byKey(const ValueKey('similar-fabric-200211')),
             findsOneWidget,
           );
-          expect(find.text('150 m available'), findsNWidgets(2));
+          expect(find.textContaining('150'), findsNothing);
           expect(find.text('View details'), findsNWidgets(2));
           expect(tester.takeException(), isNull);
         },
@@ -1859,7 +1864,7 @@ void main() {
       ) async {
         await pumpCatalogue(tester, locale: const Locale('ar'), width: 320);
 
-        expect(find.text('أقمشة مشابهة متوفرة'), findsOneWidget);
+        expect(find.text('أقمشة مقترحة'), findsOneWidget);
         expect(find.text('عرض التفاصيل'), findsNWidgets(2));
         expect(tester.takeException(), isNull);
       });
@@ -2191,6 +2196,109 @@ void main() {
       expect(client.attemptedUris, hasLength(1));
       expect(client.attemptedUris.single.scheme, 'whatsapp');
     });
+
+    const uaeWhatsApp = _FixedRegionService([
+      SupportRegionData(
+        id: SupportRegionId.uae,
+        displayName: 'UAE',
+        whatsappNumber: '+971500000000',
+      ),
+    ]);
+
+    testWidgets('Place order without meters asks for them and opens nothing', (
+      tester,
+    ) async {
+      final client = FakeUrlLauncherClient(nativeResult: true);
+      await _pumpStockScreen(
+        tester,
+        390,
+        catalogueSearchService: FakeItemCatalogueSearchService()
+          ..defaultResultBuilder = _singleVariationExactMatch,
+        authService: _authServiceFor(session: _session(country: 'AE')),
+        whatsAppLauncher: WhatsAppLauncher(client: client),
+        regionService: uaeWhatsApp,
+      );
+      await openVariationPage(tester);
+      final place = find.byKey(const ValueKey('variation-order-place'));
+      await tester.ensureVisible(place);
+      await tester.pumpAndSettle();
+      await tester.tap(place);
+      await tester.pump();
+
+      expect(client.attemptedUris, isEmpty);
+      expect(find.text('Enter how many meters you need.'), findsOneWidget);
+    });
+
+    testWidgets('Place order opens WhatsApp with the customer, the variation, '
+        'the meters and the note written out', (tester) async {
+      final client = FakeUrlLauncherClient(nativeResult: true);
+      final profiles = FakeLocalCustomerProfileStore()
+        ..seed(
+          7,
+          const LocalCustomerProfile(
+            fullName: 'Mona Tarek Haddad',
+            email: '',
+            company: '',
+            businessAddress: '',
+          ),
+        );
+      await _pumpStockScreen(
+        tester,
+        390,
+        catalogueSearchService: FakeItemCatalogueSearchService()
+          ..defaultResultBuilder = _singleVariationExactMatch,
+        authService: _authServiceFor(
+          session: _session(country: 'AE', bcCustomerNo: 'C00042'),
+        ),
+        whatsAppLauncher: WhatsAppLauncher(client: client),
+        regionService: uaeWhatsApp,
+        localProfileStore: profiles,
+      );
+      await openVariationPage(tester);
+
+      final preset = find.byKey(const ValueKey('variation-order-preset-10'));
+      await tester.ensureVisible(preset);
+      await tester.pumpAndSettle();
+      await tester.tap(preset);
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<TextField>(
+              find.byKey(const ValueKey('variation-order-quantity')),
+            )
+            .controller!
+            .text,
+        '10',
+      );
+      // Typing overrides the choice.
+      await tester.enterText(
+        find.byKey(const ValueKey('variation-order-quantity')),
+        '12,5',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('variation-order-note')),
+        'Need it by Friday',
+      );
+      final place = find.byKey(const ValueKey('variation-order-place'));
+      await tester.ensureVisible(place);
+      await tester.pumpAndSettle();
+      await tester.tap(place);
+      await tester.pumpAndSettle();
+
+      expect(client.attemptedUris, hasLength(1));
+      final uri = client.attemptedUris.single;
+      expect(uri.scheme, 'whatsapp');
+      expect(uri.queryParameters['phone'], '971500000000');
+      expect(
+        uri.queryParameters['text'],
+        'Hello, I am Mona Tarek Haddad (customer C00042).\n'
+        'I would like to order 12.5 m of 1038 01.\n'
+        'Catalogue: 1038 01\n'
+        'Note: Need it by Friday',
+      );
+      // Spaces are sent as %20, never "+".
+      expect(uri.toString(), isNot(contains('+')));
+    });
   });
 
   group('Variation detail', () {
@@ -2226,8 +2334,8 @@ void main() {
     }
 
     testWidgets(
-      'opening runs a fresh exact-itemNo lookup and shows each location\'s own '
-      'real quantity and status — never summed into a total',
+      'opening runs a fresh exact-itemNo lookup and shows the status only — '
+      'no locations, meters or warehouse counts',
       (tester) async {
         final service = await openDetail(
           tester,
@@ -2265,38 +2373,14 @@ void main() {
           find.byKey(const ValueKey('variation-detail-status-available')),
           findsOneWidget,
         );
-        // Each location keeps its own status.
-        expect(find.text('DXB-01'), findsOneWidget);
-        expect(find.text('SHJ-02'), findsOneWidget);
-        expect(find.text('AUH-03'), findsOneWidget);
-        expect(
-          find.byKey(
-            const ValueKey('variation-detail-location-status-available'),
-          ),
-          findsOneWidget,
-        );
-        expect(
-          find.byKey(const ValueKey('variation-detail-location-status-low')),
-          findsOneWidget,
-        );
-        expect(
-          find.byKey(const ValueKey('variation-detail-location-status-out')),
-          findsOneWidget,
-        );
-        // An available location (> 50 m) shows its own real quantity (MT
-        // shown as "m"); a low-stock location (10..50 m) shows its status
-        // label only. Never a summed total.
-        expect(find.text('150 m available'), findsOneWidget);
-        expect(find.textContaining('40'), findsNothing);
-        expect(
-          find.text(
-            'For more information, please contact the orders department.',
-          ),
-          findsOneWidget,
-        );
-        expect(find.textContaining('190'), findsNothing);
-        // A count of stocked locations — not a quantity.
-        expect(find.text('Available across 2 warehouses'), findsOneWidget);
+        // No location, no quantity and no warehouse count anywhere.
+        for (final hidden in ['DXB-01', 'SHJ-02', 'AUH-03']) {
+          expect(find.text(hidden), findsNothing);
+        }
+        for (final figure in ['150', '40', '190']) {
+          expect(find.textContaining(figure), findsNothing);
+        }
+        expect(find.textContaining('warehouse'), findsNothing);
         // Real description and lookup time.
         expect(find.text('Same tone weave'), findsOneWidget);
         expect(
@@ -2354,7 +2438,7 @@ void main() {
         find.byKey(const ValueKey('variation-detail-status-available')),
         findsOneWidget,
       );
-      expect(find.text('Similar fabrics in stock'), findsOneWidget);
+      expect(find.text('Suggested fabrics'), findsOneWidget);
       // Its in-stock sibling only: not itself, not the out-of-stock one.
       expect(
         find.byKey(const ValueKey('similar-fabric-200202')),
@@ -2430,10 +2514,6 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.byKey(const ValueKey('variation-detail-no-locations')),
-        findsOneWidget,
-      );
-      expect(
         find.byKey(const ValueKey('variation-detail-restock-date')),
         findsOneWidget,
       );
@@ -2460,7 +2540,7 @@ void main() {
         find.byKey(const ValueKey('variation-detail-error')),
         findsNothing,
       );
-      // Empty breakdown → out of stock, with the no-locations note.
+      // Empty breakdown → out of stock.
       expect(
         find.byKey(const ValueKey('variation-detail-status-out')),
         findsOneWidget,
@@ -2493,10 +2573,15 @@ void main() {
       );
 
       expect(tester.takeException(), isNull);
+      expect(find.text('DXB-01'), findsNothing);
       expect(
-        Directionality.of(tester.element(find.text('DXB-01'))),
+        Directionality.of(
+          tester.element(
+            find.byKey(const ValueKey('variation-detail-item-no')),
+          ),
+        ),
         TextDirection.ltr,
-        reason: 'location codes are technical identifiers, kept LTR',
+        reason: 'item numbers are technical identifiers, kept LTR',
       );
     });
 
