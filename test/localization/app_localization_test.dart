@@ -1,7 +1,7 @@
 // End-to-end localization tests driven through the real app root (MyApp):
 // language rendering/direction per locale, the language selector's open/
-// select flow, immediate UI updates on language change, and overflow safety
-// of the Home header and bottom navigation under Arabic RTL.
+// select flow (from the Profile Language row), immediate UI updates on
+// language change, and overflow safety of the Home header and bottom navigation under Arabic RTL.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -16,10 +16,38 @@ import 'package:anc_fabrics/services/current_balance_service.dart';
 import 'package:anc_fabrics/services/locale_controller.dart';
 import 'package:anc_fabrics/services/session_storage_keys.dart';
 import 'package:anc_fabrics/widgets/custom_bottom_nav.dart';
+import 'package:anc_fabrics/widgets/language_popup_menu.dart';
 
 import '../helpers/fake_current_balance_data_source.dart';
 import '../helpers/fake_home_dashboard_service.dart';
 import '../helpers/fake_last_payment_data_source.dart';
+
+/// The language is chosen on Profile. Opens the same Language row on a page
+/// pushed over Home, so the whole app's reaction can still be checked.
+Future<void> _openLanguageMenu(WidgetTester tester) async {
+  tester
+      .state<NavigatorState>(find.byType(Navigator).first)
+      .push(
+        MaterialPageRoute<void>(
+          builder: (_) => Scaffold(
+            body: Center(
+              child: LanguageSettingRow(
+                key: const ValueKey('profile-language-row'),
+              ),
+            ),
+          ),
+        ),
+      );
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(const ValueKey('profile-language-row')));
+  await tester.pumpAndSettle();
+}
+
+/// Goes back from the Language row's page to Home.
+Future<void> _closeLanguagePage(WidgetTester tester) async {
+  tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+  await tester.pumpAndSettle();
+}
 
 Future<void> _pumpApp(WidgetTester tester, {double width = 390}) async {
   tester.view.physicalSize = Size(width, 800);
@@ -100,19 +128,19 @@ void main() {
 
   group('Language selector', () {
     testWidgets(
-      'pressing the globe icon opens an anchored popup, not a page or a '
-      'bottom sheet, and Home stays visible behind it',
+      'the Language row opens an anchored popup, not a page or a bottom '
+      'sheet, and the row stays visible behind it',
       (tester) async {
         await _pumpApp(tester);
 
-        await tester.tap(
-          find.byKey(const ValueKey('home-header-language-button')),
-        );
-        await tester.pumpAndSettle();
+        await _openLanguageMenu(tester);
 
-        // Home's own content is still onstage underneath the popup — unlike
-        // a page push (which would offstage it) or a full-screen sheet.
-        expect(find.text('Active Orders'), findsOneWidget);
+        // The row is still onstage underneath the popup — unlike a page
+        // push (which would offstage it) or a full-screen sheet.
+        expect(
+          find.byKey(const ValueKey('profile-language-row')),
+          findsOneWidget,
+        );
         expect(find.byType(BottomSheet), findsNothing);
 
         expect(find.text('Select Language'), findsOneWidget);
@@ -134,20 +162,20 @@ void main() {
     testWidgets('tapping outside the popup closes it', (tester) async {
       await _pumpApp(tester);
 
-      await tester.tap(
-        find.byKey(const ValueKey('home-header-language-button')),
-      );
-      await tester.pumpAndSettle();
+      await _openLanguageMenu(tester);
       expect(find.byKey(const ValueKey('language-option-en')), findsOneWidget);
 
-      // The popup anchors near the top-right globe icon; tapping the
-      // opposite corner hits the barrier, not the menu.
+      // The popup anchors on the row in the middle of the page; tapping the
+      // top corner hits the barrier, not the menu.
       await tester.tapAt(const Offset(10, 10));
       await tester.pumpAndSettle();
 
       expect(find.byKey(const ValueKey('language-option-en')), findsNothing);
       expect(find.text('Select Language'), findsNothing);
-      expect(find.text('Active Orders'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('profile-language-row')),
+        findsOneWidget,
+      );
     });
 
     testWidgets(
@@ -157,12 +185,10 @@ void main() {
         await _pumpApp(tester);
         expect(find.text('Active Orders'), findsOneWidget);
 
-        await tester.tap(
-          find.byKey(const ValueKey('home-header-language-button')),
-        );
-        await tester.pumpAndSettle();
+        await _openLanguageMenu(tester);
         await tester.tap(find.byKey(const ValueKey('language-option-ar')));
         await tester.pumpAndSettle();
+        await _closeLanguagePage(tester);
 
         // Applied immediately, popup closed, still on Home.
         expect(find.byKey(const ValueKey('language-option-ar')), findsNothing);
@@ -178,12 +204,10 @@ void main() {
       await _pumpApp(tester);
       expect(find.text('Active Orders'), findsOneWidget);
 
-      await tester.tap(
-        find.byKey(const ValueKey('home-header-language-button')),
-      );
-      await tester.pumpAndSettle();
+      await _openLanguageMenu(tester);
       await tester.tap(find.byKey(const ValueKey('language-option-fr')));
       await tester.pumpAndSettle();
+      await _closeLanguagePage(tester);
 
       expect(find.byKey(const ValueKey('language-option-fr')), findsNothing);
       expect(find.text('Commandes actives'), findsOneWidget);
@@ -199,12 +223,10 @@ void main() {
       await _pumpApp(tester);
       expect(find.text('الطلبات النشطة'), findsOneWidget);
 
-      await tester.tap(
-        find.byKey(const ValueKey('home-header-language-button')),
-      );
-      await tester.pumpAndSettle();
+      await _openLanguageMenu(tester);
       await tester.tap(find.byKey(const ValueKey('language-option-en')));
       await tester.pumpAndSettle();
+      await _closeLanguagePage(tester);
 
       expect(find.text('Active Orders'), findsOneWidget);
       final context = tester.element(find.text('Active Orders'));
@@ -217,10 +239,7 @@ void main() {
       await localeController.setLocale(AppLocale.french);
       await _pumpApp(tester);
 
-      await tester.tap(
-        find.byKey(const ValueKey('home-header-language-button')),
-      );
-      await tester.pumpAndSettle();
+      await _openLanguageMenu(tester);
 
       final frenchOption = find.byKey(const ValueKey('language-option-fr'));
       expect(
@@ -246,12 +265,10 @@ void main() {
       (tester) async {
         await _pumpApp(tester);
 
-        await tester.tap(
-          find.byKey(const ValueKey('home-header-language-button')),
-        );
-        await tester.pumpAndSettle();
+        await _openLanguageMenu(tester);
         await tester.tap(find.byKey(const ValueKey('language-option-ar')));
         await tester.pumpAndSettle();
+        await _closeLanguagePage(tester);
 
         final prefs = await SharedPreferences.getInstance();
         expect(prefs.getString(SessionStorageKeys.localeCode), 'ar');

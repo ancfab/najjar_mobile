@@ -21,7 +21,8 @@
     "iconTooltip": "Change language",
     "english": "English",
     "arabic": "العربية",
-    "french": "Français"
+    "french": "Français",
+    "rowLabel": "Language"
   },
   "nav": {
     "home": "Home",

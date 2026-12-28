@@ -43,7 +43,9 @@ import 'helpers/fake_profile_service.dart';
 import 'helpers/recording_multipart_http_client.dart';
 import 'helpers/valid_avatar_image.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:anc_fabrics/localization/app_locale.dart';
 import 'package:anc_fabrics/localization/app_translations_delegate.dart';
+import 'package:anc_fabrics/services/locale_controller.dart';
 
 const _syntheticToken = 'synthetic-id|synthetic-secret';
 
@@ -293,6 +295,42 @@ void main() {
         findsOneWidget,
       );
       expect(find.byIcon(Icons.arrow_back_rounded), findsOneWidget);
+    });
+
+    testWidgets('The Language row shows the current language and changes '
+        'it from its menu', (tester) async {
+      addTearDown(() => localeController.setLocale(AppLocale.english));
+      await localeController.setLocale(AppLocale.english);
+      await pumpEditProfile(tester);
+
+      final row = find.byKey(const ValueKey('profile-language-row'));
+      await tester.ensureVisible(row);
+      await tester.pumpAndSettle();
+      expect(find.text('Language'), findsOneWidget);
+      expect(
+        tester
+            .widget<Text>(
+              find.byKey(const ValueKey('profile-language-current')),
+            )
+            .data,
+        'English',
+      );
+
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      expect(find.text('Select Language'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('language-option-fr')));
+      await tester.pumpAndSettle();
+
+      expect(localeController.appLocale, AppLocale.french);
+      expect(
+        tester
+            .widget<Text>(
+              find.byKey(const ValueKey('profile-language-current')),
+            )
+            .data,
+        'Français',
+      );
     });
   });
 

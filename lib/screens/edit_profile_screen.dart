@@ -24,6 +24,7 @@ import '../utils/contact_form_validators.dart';
 import '../utils/responsive.dart';
 import '../widgets/contact_form_field.dart';
 import '../widgets/custom_bottom_nav.dart';
+import '../widgets/language_popup_menu.dart';
 import 'change_password_screen.dart';
 import 'login_screen.dart';
 import 'orders_screen.dart';
@@ -1157,6 +1158,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               _buildSaveButton(),
               const SizedBox(height: 16),
               _buildChangePasswordButton(),
+              const SizedBox(height: 16),
+              LanguageSettingRow(key: const ValueKey('profile-language-row')),
               const SizedBox(height: 32),
               _buildLogoutButton(),
             ],

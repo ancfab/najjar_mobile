@@ -83,8 +83,8 @@ void main() {
     ('ar', 390.0),
     ('en', 1024.0),
   ]) {
-    testWidgets('The logo is centred between the avatar and the language '
-        'button ($language, ${width.toInt()}px)', (tester) async {
+    testWidgets('The logo is centred in the bar, with no language button '
+        '($language, ${width.toInt()}px)', (tester) async {
       tester.view.physicalSize = Size(width, 640);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -109,15 +109,13 @@ void main() {
       final avatar = tester.getCenter(
         find.byKey(const ValueKey('home-header-avatar')),
       );
-      final button = tester.getCenter(
-        find.byKey(const ValueKey('home-header-language-button')),
-      );
       expect(tester.getCenter(logo).dx, closeTo(width / 2, 0.5));
       expect(tester.getSize(logo).height, inInclusiveRange(30, 40));
       expect(find.byIcon(Icons.settings_outlined), findsNothing);
       final isRtl = language == 'ar';
       expect(avatar.dx < width / 2, !isRtl);
-      expect(button.dx > width / 2, !isRtl);
+      // The language is chosen on Profile, not here.
+      expect(find.byIcon(Icons.language), findsNothing);
       expect(tester.takeException(), isNull);
     });
   }
@@ -146,9 +144,6 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.byKey(const ValueKey('home-header-logo')), findsOneWidget);
-    expect(
-      find.byKey(const ValueKey('home-header-language-button')),
-      findsOneWidget,
-    );
+    expect(find.byKey(const ValueKey('home-header-avatar')), findsOneWidget);
   });
 }

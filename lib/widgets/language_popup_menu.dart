@@ -6,16 +6,20 @@ import '../services/locale_controller.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
 
-/// Globe-icon trigger that opens the language switcher as a compact popup
-/// menu anchored to itself (via [PopupMenuButton]), instead of a bottom
-/// sheet or a dedicated screen. [LocaleController] stays the single source
-/// of truth for the active locale and its persistence — this widget only
-/// renders the trigger + menu and calls [LocaleController.setLocale].
+/// Opens the language switcher as a compact popup menu anchored to its
+/// trigger (via [PopupMenuButton]), instead of a bottom sheet or a dedicated
+/// screen. The trigger is a globe icon unless [child] is given.
+/// [LocaleController] stays the single source of truth for the active
+/// locale and its persistence — this widget only renders the trigger + menu
+/// and calls [LocaleController.setLocale].
 class LanguagePopupMenuButton extends StatelessWidget {
-  LanguagePopupMenuButton({super.key, LocaleController? controller})
+  LanguagePopupMenuButton({super.key, LocaleController? controller, this.child})
     : controller = controller ?? localeController;
 
   final LocaleController controller;
+
+  /// Replaces the globe icon as the tappable trigger.
+  final Widget? child;
 
   @override
   Widget build(BuildContext context) {
@@ -32,10 +36,16 @@ class LanguagePopupMenuButton extends StatelessWidget {
           constraints: const BoxConstraints(minWidth: 220, maxWidth: 260),
           onSelected: (appLocale) => controller.setLocale(appLocale),
           itemBuilder: (context) => _buildMenuItems(context),
-          child: const Padding(
-            padding: EdgeInsets.all(4),
-            child: Icon(Icons.language, color: AppColors.textNavy, size: 26),
-          ),
+          child:
+              child ??
+              const Padding(
+                padding: EdgeInsets.all(4),
+                child: Icon(
+                  Icons.language,
+                  color: AppColors.textNavy,
+                  size: 26,
+                ),
+              ),
         );
       },
     );
@@ -112,6 +122,77 @@ class _LanguageOptionRow extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// "Language" row for the Profile screen: the globe, the label and the
+/// current language's own name. Tapping it opens the language menu.
+class LanguageSettingRow extends StatelessWidget {
+  LanguageSettingRow({super.key, LocaleController? controller})
+    : controller = controller ?? localeController;
+
+  final LocaleController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) => Material(
+        color: AppColors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: const BorderSide(color: AppColors.border),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: LanguagePopupMenuButton(
+          controller: controller,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 56),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.language,
+                    color: AppColors.textNavy,
+                    size: 24,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      context.t('language.rowLabel'),
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textNavy,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Flexible(
+                    child: Text(
+                      controller.appLocale.nativeName,
+                      key: const ValueKey('profile-language-current'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        color: AppColors.grayText,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  const Icon(
+                    Icons.expand_more_rounded,
+                    color: AppColors.grayText,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

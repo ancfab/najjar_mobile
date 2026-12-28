@@ -3,10 +3,9 @@ import 'package:flutter/material.dart';
 import '../localization/translations.dart';
 import '../services/current_user_avatar_controller.dart';
 import '../theme/app_colors.dart';
-import 'language_popup_menu.dart';
 
-/// Home's top bar: the profile picture, the ANC mark centred in the bar, and
-/// the language button.
+/// Home's top bar: the profile picture and the ANC mark centred in the bar.
+/// The language is chosen on the Profile screen.
 class HomeHeader extends StatelessWidget {
   const HomeHeader({super.key, this.onAvatarTap, this.avatarController});
 
@@ -36,7 +35,7 @@ class HomeHeader extends StatelessWidget {
         border: Border(bottom: BorderSide(color: AppColors.border)),
       ),
       // Equal flexible sides keep the logo at the bar's true centre
-      // whatever the widths of the avatar and the language button.
+      // whatever the avatar's width.
       child: Row(
         children: [
           Expanded(
@@ -86,14 +85,7 @@ class HomeHeader extends StatelessWidget {
               fit: BoxFit.contain,
             ),
           ),
-          Expanded(
-            child: Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: LanguagePopupMenuButton(
-                key: const ValueKey('home-header-language-button'),
-              ),
-            ),
-          ),
+          const Spacer(),
         ],
       ),
     );
