@@ -42,9 +42,21 @@ const _syriaAreaTranslationsEn = {
   'غوطة شرقية': 'Eastern Ghouta',
   'حمص - حماة': 'Homs - Hama',
   'الساحل': 'The Coast',
+  'الساحل - حلب': 'Coast - Aleppo',
   'جميع المحافظات': 'All Governorates',
   'دمشق': 'Damascus',
+  'حمص': 'Homs',
+  'درعا': 'Daraa',
+  'حماة': 'Hama',
+  'دمشق وريفها': 'Damascus & Countryside',
+  'حلب': 'Aleppo',
+  'الرقة - القامشلي - دير الزور': 'Raqqa - Qamishli - Deir ez-Zor',
 };
+
+/// [finder] within the Contact Us section keyed [sectionKey]: the same city
+/// or number can appear both there and in the regional contacts.
+Finder _inSection(String sectionKey, Finder finder) =>
+    find.descendant(of: find.byKey(ValueKey(sectionKey)), matching: finder);
 
 void main() {
   SupportRegionData region(SupportRegionId id) =>
@@ -250,23 +262,31 @@ void main() {
       expect(find.text('EMAIL US'), findsOneWidget);
       expect(find.text(uae.supportEmail!), findsOneWidget);
       expect(find.text('CALL US'), findsOneWidget);
-      expect(find.text(uae.hotlineNumbers.single), findsOneWidget);
+      for (final number in uae.hotlineNumbers) {
+        expect(
+          _inSection('contact-call-us-card', find.text(number)),
+          findsOneWidget,
+        );
+      }
       expect(
         find.byKey(const ValueKey('contact-main-office-card')),
         findsNothing,
       );
       expect(
         find.byKey(const ValueKey('contact-regional-contacts-section')),
-        findsNothing,
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('contact-delivery-section')),
+        findsOneWidget,
       );
     });
   });
 
   group('Region-aware contact data', () {
     testWidgets('Lebanon shows verified email + office + all three verified '
-        'phone numbers as separate Call actions, no regional contacts', (
-      tester,
-    ) async {
+        'phone numbers as separate Call actions, and its area customer '
+        'service', (tester) async {
       final lebanon = region(SupportRegionId.lebanon);
       await pumpContactUs(tester, region: lebanon);
 
@@ -282,13 +302,19 @@ void main() {
           find.byKey(ValueKey('contact-hotline-number-$number')),
           findsOneWidget,
         );
-        expect(find.text(number), findsOneWidget);
+        expect(
+          _inSection('contact-call-us-card', find.text(number)),
+          findsOneWidget,
+        );
       }
-      // Never presented as WhatsApp — no verified WhatsApp number exists.
-      expect(lebanon.whatsappNumber, isNull);
-      expect(find.textContaining('WhatsApp'), findsNothing);
       expect(
         find.byKey(const ValueKey('contact-regional-contacts-section')),
+        findsOneWidget,
+      );
+      expect(find.text('Customer Service'), findsOneWidget);
+      // Lebanon's list states no delivery coverage.
+      expect(
+        find.byKey(const ValueKey('contact-delivery-section')),
         findsNothing,
       );
     });
@@ -325,42 +351,51 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('UAE shows verified email + call, no office card, no '
-        'regional contacts', (tester) async {
+    testWidgets('UAE shows verified email + call, no office card, its '
+        'customer service, sales representatives and delivery', (tester) async {
       final uae = region(SupportRegionId.uae);
       await pumpContactUs(tester, region: uae);
 
       expect(find.text(uae.supportEmail!), findsOneWidget);
-      expect(find.text(uae.hotlineNumbers.single), findsOneWidget);
+      expect(
+        _inSection('contact-call-us-card', find.text(uae.hotlineNumbers.first)),
+        findsOneWidget,
+      );
       expect(
         find.byKey(const ValueKey('contact-main-office-card')),
         findsNothing,
       );
-      expect(
-        find.byKey(const ValueKey('contact-regional-contacts-section')),
-        findsNothing,
-      );
+      expect(find.text('Customer Service'), findsOneWidget);
+      expect(find.text('Sales Representatives'), findsOneWidget);
+      expect(find.text('DELIVERY'), findsOneWidget);
+      expect(find.textContaining('Dragon Mart in Dubai'), findsOneWidget);
     });
 
-    testWidgets('Oman shows verified email + call, no office card, no '
+    testWidgets('Oman shows verified email + call, no office card, and its '
         'regional contacts', (tester) async {
       final oman = region(SupportRegionId.oman);
       await pumpContactUs(tester, region: oman);
 
       expect(find.text(oman.supportEmail!), findsOneWidget);
-      expect(find.text(oman.hotlineNumbers.single), findsOneWidget);
+      expect(
+        _inSection(
+          'contact-call-us-card',
+          find.text(oman.hotlineNumbers.single),
+        ),
+        findsOneWidget,
+      );
       expect(
         find.byKey(const ValueKey('contact-main-office-card')),
         findsNothing,
       );
       expect(
         find.byKey(const ValueKey('contact-regional-contacts-section')),
-        findsNothing,
+        findsOneWidget,
       );
     });
 
-    testWidgets('Iraq shows only the verified email; office and call cards '
-        'are both omitted (not shown with a placeholder)', (tester) async {
+    testWidgets('Iraq shows the verified email, the general number to call '
+        'and its regional contacts; no single office card', (tester) async {
       final iraq = region(SupportRegionId.iraq);
       await pumpContactUs(tester, region: iraq);
 
@@ -369,15 +404,19 @@ void main() {
         find.byKey(const ValueKey('contact-main-office-card')),
         findsNothing,
       );
-      expect(find.byKey(const ValueKey('contact-call-us-card')), findsNothing);
+      expect(
+        _inSection('contact-call-us-card', find.text('+964 751 401 8555')),
+        findsOneWidget,
+      );
       expect(
         find.byKey(const ValueKey('contact-regional-contacts-section')),
-        findsNothing,
+        findsOneWidget,
       );
     });
 
     testWidgets('Syria shows the verified email and a Regional Contacts '
-        'section grouped into Upholstery Fabrics and Curtains', (tester) async {
+        'section grouped into Upholstery Fabrics, Curtains, Showroom Sales, '
+        'Sales Representatives and Job Applications', (tester) async {
       final syria = region(SupportRegionId.syria);
       await pumpContactUs(tester, region: syria);
 
@@ -389,10 +428,14 @@ void main() {
       expect(find.text('REGIONAL CONTACTS'), findsOneWidget);
       expect(find.text('Upholstery Fabrics'), findsOneWidget);
       expect(find.text('Curtains'), findsOneWidget);
+      expect(find.text('Showroom Sales'), findsOneWidget);
+      expect(find.text('Sales Representatives'), findsOneWidget);
+      expect(find.text('Job Applications & Marketing Manager'), findsOneWidget);
 
-      // Every representative's area is shown, translated (all Syria areas
-      // have a confirmed supportArea.* translation key).
+      // Every contact's area is shown, translated (all Syria areas have a
+      // confirmed supportArea.* translation key).
       for (final contact in syria.regionalContacts) {
+        if (contact.area.isEmpty) continue;
         final translatedArea = _syriaAreaTranslationsEn[contact.area];
         expect(
           translatedArea,
@@ -419,10 +462,10 @@ void main() {
       expect(find.text(_ezzAvailabilityEn), findsOneWidget);
 
       // A representative with a phone shows the number as call action.
-      final rawiaIdlib = syria.regionalContacts.firstWhere(
-        (c) => c.name == 'روى' && c.area == 'إدلب',
+      final ghaidaaIdlib = syria.regionalContacts.firstWhere(
+        (c) => c.name == 'غيداء' && c.area == 'إدلب',
       );
-      expect(find.text(rawiaIdlib.phone!), findsOneWidget);
+      expect(find.text(ghaidaaIdlib.phone!), findsOneWidget);
     });
   });
 
@@ -457,18 +500,15 @@ void main() {
 
       expect(find.text(lebanon.supportEmail!), findsOneWidget);
       expect(find.text(_lebanonOfficeAddressEn), findsOneWidget);
-      expect(find.text(uae.hotlineNumbers.single), findsNothing);
+      expect(find.text(uae.hotlineNumbers.first), findsNothing);
     });
 
-    testWidgets('Selecting Syria reveals the Regional Contacts section', (
+    testWidgets('Selecting Syria shows its own regional contacts', (
       tester,
     ) async {
       await pumpContactUs(tester);
 
-      expect(
-        find.byKey(const ValueKey('contact-regional-contacts-section')),
-        findsNothing,
-      );
+      expect(find.text('Upholstery Fabrics'), findsNothing);
 
       await tester.tap(find.text('Syria'));
       await tester.pumpAndSettle();
@@ -477,6 +517,7 @@ void main() {
         find.byKey(const ValueKey('contact-regional-contacts-section')),
         findsOneWidget,
       );
+      expect(find.text('Upholstery Fabrics'), findsOneWidget);
     });
   });
 
@@ -536,7 +577,7 @@ void main() {
 
       await tester.tap(
         find.byKey(
-          ValueKey('contact-hotline-number-${uae.hotlineNumbers.single}'),
+          ValueKey('contact-hotline-number-${uae.hotlineNumbers.first}'),
         ),
       );
       await tester.pumpAndSettle();
@@ -559,7 +600,7 @@ void main() {
 
       await tester.tap(
         find.byKey(
-          ValueKey('contact-hotline-number-${uae.hotlineNumbers.single}'),
+          ValueKey('contact-hotline-number-${uae.hotlineNumbers.first}'),
         ),
       );
       await tester.pumpAndSettle();
@@ -578,7 +619,7 @@ void main() {
       final client = FakeUrlLauncherClient(telResult: true);
       final syria = region(SupportRegionId.syria);
       final rawiaIdlib = syria.regionalContacts.firstWhere(
-        (c) => c.name == 'روى' && c.area == 'إدلب',
+        (c) => c.name == 'غيداء' && c.area == 'إدلب',
       );
       await pumpContactUs(
         tester,
@@ -629,7 +670,10 @@ void main() {
         findsOneWidget,
       );
       expect(find.text(_syriaDamascusAddressEn), findsOneWidget);
-      expect(find.text('Aleppo'), findsOneWidget);
+      expect(
+        _inSection('contact-locations-section', find.text('Aleppo')),
+        findsOneWidget,
+      );
       expect(find.text(aleppo.address), findsOneWidget);
       for (final location in syria.officeLocations) {
         expect(location.phone, isNull);
@@ -660,7 +704,10 @@ void main() {
         expect(sharjah.city, 'Sharjah');
         expect(sharjah.address, 'المدينة الصناعية، منطقة 18');
         expect(sharjah.name, 'ANC Najjar Fabric');
-        expect(find.text(sharjah.city), findsOneWidget);
+        expect(
+          _inSection('contact-locations-section', find.text(sharjah.city)),
+          findsOneWidget,
+        );
         expect(find.text(_uaeSharjahAddressEn), findsOneWidget);
         expect(find.text(sharjah.name!), findsOneWidget);
       },
@@ -687,18 +734,20 @@ void main() {
         (l) => l.city == 'Sulaymaniyah',
       );
       expect(erbil.phone, '+964 751 401 8777');
-      expect(sulaymaniyah.phone, '+964 750 166 1000');
+      expect(sulaymaniyah.phone, '+964 751 166 1000');
 
-      expect(find.text(erbil.city), findsOneWidget);
-      expect(find.text(erbil.address), findsOneWidget);
-      expect(find.text(erbil.phone!), findsOneWidget);
-      expect(find.text(sulaymaniyah.city), findsOneWidget);
-      expect(find.text(sulaymaniyah.address), findsOneWidget);
-      expect(find.text(sulaymaniyah.phone!), findsOneWidget);
+      Finder inLocations(String text) =>
+          _inSection('contact-locations-section', find.text(text));
+      expect(inLocations(erbil.city), findsOneWidget);
+      expect(inLocations(erbil.address), findsOneWidget);
+      expect(inLocations(erbil.phone!), findsOneWidget);
+      expect(inLocations(sulaymaniyah.city), findsOneWidget);
+      expect(inLocations(sulaymaniyah.address), findsOneWidget);
+      expect(inLocations(sulaymaniyah.phone!), findsOneWidget);
     });
 
     testWidgets("Tapping Erbil's number produces tel:+9647514018777 and "
-        "Sulaymaniyah's produces tel:+9647501661000", (tester) async {
+        "Sulaymaniyah's produces tel:+9647511661000", (tester) async {
       final client = FakeUrlLauncherClient(telResult: true);
       final iraq = region(SupportRegionId.iraq);
       await pumpContactUs(
@@ -723,7 +772,7 @@ void main() {
 
       expect(client.attemptedUris.map((uri) => uri.toString()).toList(), [
         'tel:+9647514018777',
-        'tel:+9647501661000',
+        'tel:+9647511661000',
       ]);
       expect(tester.takeException(), isNull);
     });
@@ -764,17 +813,12 @@ void main() {
         whatsAppLauncher: WhatsAppLauncher(client: client),
       );
 
-      final chat = find.byKey(
-        const ValueKey('office-location-whatsapp-Erbil'),
-      );
+      final chat = find.byKey(const ValueKey('office-location-whatsapp-Erbil'));
       await tester.ensureVisible(chat);
       await tester.tap(chat);
       await tester.pumpAndSettle();
 
-      expect(
-        client.attemptedUris.single.toString(),
-        contains('9647514018777'),
-      );
+      expect(client.attemptedUris.single.toString(), contains('9647514018777'));
       expect(tester.takeException(), isNull);
     });
 
@@ -783,7 +827,10 @@ void main() {
     ) async {
       await pumpContactUs(tester);
 
-      expect(find.text('Sharjah'), findsOneWidget);
+      expect(
+        _inSection('contact-locations-section', find.text('Sharjah')),
+        findsOneWidget,
+      );
       expect(find.text('Damascus'), findsNothing);
 
       await tester.tap(find.text('Syria'));
@@ -799,7 +846,10 @@ void main() {
         find.descendant(of: locationsSection, matching: find.text('Damascus')),
         findsOneWidget,
       );
-      expect(find.text('Aleppo'), findsOneWidget);
+      expect(
+        _inSection('contact-locations-section', find.text('Aleppo')),
+        findsOneWidget,
+      );
     });
   });
 
@@ -1511,7 +1561,9 @@ void main() {
       expect(Directionality.of(emailContext), TextDirection.ltr);
 
       for (final number in lebanon.hotlineNumbers) {
-        final numberContext = tester.element(find.text(number));
+        final numberContext = tester.element(
+          _inSection('contact-call-us-card', find.text(number)),
+        );
         expect(Directionality.of(numberContext), TextDirection.ltr);
       }
       expect(tester.takeException(), isNull);
@@ -1532,7 +1584,10 @@ void main() {
         expect(find.text(_lebanonOfficeAddressEn), findsOneWidget);
         expect(find.text(lebanon.supportEmail!), findsOneWidget);
         for (final number in lebanon.hotlineNumbers) {
-          expect(find.text(number), findsOneWidget);
+          expect(
+            _inSection('contact-call-us-card', find.text(number)),
+            findsOneWidget,
+          );
         }
         expect(tester.takeException(), isNull);
       });
@@ -1551,7 +1606,10 @@ void main() {
         // Phone/email are never translated.
         expect(find.text(lebanon.supportEmail!), findsOneWidget);
         for (final number in lebanon.hotlineNumbers) {
-          expect(find.text(number), findsOneWidget);
+          expect(
+            _inSection('contact-call-us-card', find.text(number)),
+            findsOneWidget,
+          );
         }
         expect(tester.takeException(), isNull);
       });
@@ -1572,7 +1630,10 @@ void main() {
         );
         expect(find.text(lebanon.supportEmail!), findsOneWidget);
         for (final number in lebanon.hotlineNumbers) {
-          expect(find.text(number), findsOneWidget);
+          expect(
+            _inSection('contact-call-us-card', find.text(number)),
+            findsOneWidget,
+          );
         }
         expect(tester.takeException(), isNull);
       });
@@ -1583,11 +1644,17 @@ void main() {
       final uae = region(SupportRegionId.uae);
       await pumpContactUs(tester, region: uae, locale: const Locale('ar'));
 
-      expect(find.text('الشارقة'), findsOneWidget);
+      expect(
+        _inSection('contact-locations-section', find.text('الشارقة')),
+        findsOneWidget,
+      );
       expect(find.text('المدينة الصناعية، منطقة 18'), findsOneWidget);
       expect(find.text('ANC Najjar Fabric'), findsOneWidget);
       expect(find.text(uae.supportEmail!), findsOneWidget);
-      expect(find.text(uae.hotlineNumbers.single), findsOneWidget);
+      expect(
+        _inSection('contact-call-us-card', find.text(uae.hotlineNumbers.first)),
+        findsOneWidget,
+      );
       expect(tester.takeException(), isNull);
     });
 
@@ -1613,7 +1680,10 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.text('Alep'), findsOneWidget);
+      expect(
+        _inSection('contact-locations-section', find.text('Alep')),
+        findsOneWidget,
+      );
       // Aleppo's address wording isn't confirmed yet, so it stays as the
       // original stored Arabic literal even in French.
       final aleppo = syria.officeLocations.firstWhere(
@@ -1621,8 +1691,9 @@ void main() {
       );
       expect(find.text(aleppo.address), findsOneWidget);
 
-      // روى (Idlib)'s area is translated.
-      expect(find.text('Idlib'), findsOneWidget);
+      // Idlib's area is translated (customer service and a representative
+      // both cover it).
+      expect(find.text('Idlib'), findsWidgets);
       // عز's availability window is translated.
       expect(find.text('De 18h00 à 21h00'), findsOneWidget);
       // Category grouping labels are translated too.
@@ -1638,10 +1709,10 @@ void main() {
       final syria = region(SupportRegionId.syria);
       await pumpContactUs(tester, region: syria, locale: const Locale('ar'));
 
-      final rawiaIdlib = syria.regionalContacts.firstWhere(
-        (c) => c.name == 'روى' && c.area == 'إدلب',
+      final ghaidaaIdlib = syria.regionalContacts.firstWhere(
+        (c) => c.name == 'غيداء' && c.area == 'إدلب',
       );
-      expect(find.text(rawiaIdlib.area), findsWidgets);
+      expect(find.text(ghaidaaIdlib.area), findsWidgets);
       final ezz = syria.regionalContacts.firstWhere((c) => c.name == 'عز');
       expect(find.text(ezz.availability!), findsOneWidget);
       expect(find.text('أقمشة التنجيد'), findsOneWidget);

@@ -275,10 +275,7 @@ void main() {
   testWidgets('WhatsApp button reflects the currently selected region', (
     tester,
   ) async {
-    // No region carries a dedicated whatsappNumber yet, so each one falls
-    // back to a number already verified as reachable for it — the UAE's
-    // hotline, then Lebanon's — rather than reporting WhatsApp as
-    // unavailable for a number the Call action can dial.
+    // Each branch's WhatsApp goes to its general number.
     final client = FakeUrlLauncherClient(nativeResult: true);
     await tester.pumpWidget(
       MaterialApp(
@@ -296,7 +293,7 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('support-whatsapp-button')));
     await tester.pumpAndSettle();
-    expect(client.attemptedUris.last.toString(), contains('971565110448'));
+    expect(client.attemptedUris.last.toString(), contains('971564127448'));
     expect(tester.takeException(), isNull);
 
     final lebanon = kSupportRegions.firstWhere(
@@ -807,7 +804,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(client.attemptedUris, hasLength(2));
-        expect(client.attemptedUris.last.toString(), 'tel:+9647501661000');
+        expect(client.attemptedUris.last.toString(), 'tel:+9647511661000');
         expect(tester.takeException(), isNull);
       },
     );

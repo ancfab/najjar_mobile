@@ -360,14 +360,134 @@ class StockSectionTitle extends StatelessWidget {
   }
 }
 
+/// Who an order in [region] goes to: the branch's general number, or, for a
+/// branch without one (Syria), the customer service the customer picks for
+/// their area from a sheet. With one such contact it is used directly.
+///
+/// Returns `null` when the customer closes the sheet, or when the branch
+/// has no number at all.
+Future<String?> pickOrderNumber(
+  BuildContext context,
+  SupportRegionData region, {
+  required bool forWhatsApp,
+}) async {
+  final general = forWhatsApp
+      ? region.orderWhatsAppNumber
+      : region.orderCallNumber;
+  if (general != null) return general;
+  final contacts = region.orderContacts;
+  if (contacts.isEmpty) return null;
+  if (contacts.length == 1) return contacts.single.phone;
+  return showModalBottomSheet<String>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    backgroundColor: AppColors.surface,
+    builder: (sheetContext) => _OrderContactSheet(contacts: contacts),
+  );
+}
+
+/// The area picker behind [pickOrderNumber].
+class _OrderContactSheet extends StatelessWidget {
+  const _OrderContactSheet({required this.contacts});
+
+  final List<SupportRegionalContact> contacts;
+
+  String _areaText(BuildContext context, SupportRegionalContact contact) {
+    final id = contact.areaId;
+    final area = id == null ? contact.area : context.t(id.translationKey);
+    return area.trim().isEmpty ? context.t(contact.category.labelKey) : area;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final maxHeight = MediaQuery.sizeOf(context).height * 0.75;
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: maxHeight),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          key: const ValueKey('order-contact-sheet'),
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
+              child: Text(
+                context.t('stockCheck.chooseContactTitle'),
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.stockNavy,
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+              child: Text(
+                context.t('stockCheck.chooseContactMessage'),
+                style: const TextStyle(
+                  fontSize: 14,
+                  color: AppColors.stockMutedText,
+                ),
+              ),
+            ),
+            Flexible(
+              child: ListView.separated(
+                shrinkWrap: true,
+                padding: const EdgeInsets.only(bottom: 12),
+                itemCount: contacts.length,
+                separatorBuilder: (_, _) =>
+                    const Divider(height: 1, indent: 20, endIndent: 20),
+                itemBuilder: (context, i) {
+                  final contact = contacts[i];
+                  return ListTile(
+                    key: ValueKey('order-contact-$i'),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+                    title: Text(
+                      _areaText(context, contact),
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.stockNavy,
+                      ),
+                    ),
+                    subtitle: Text(
+                      '${contact.name} · '
+                      '${context.t(contact.category.labelKey)}',
+                      style: const TextStyle(color: AppColors.stockMutedText),
+                    ),
+                    trailing: Directionality(
+                      textDirection: TextDirection.ltr,
+                      child: Text(
+                        contact.phone!,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.stockNavy,
+                        ),
+                      ),
+                    ),
+                    onTap: () => Navigator.of(context).pop(contact.phone),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// Fixed "Call orders" / "WhatsApp" bar shown above the footer on the
 /// variation page.
 ///
 /// Numbers come only from the signed-in customer's [region] in the
-/// existing, verified Support region data — never invented: Call orders
-/// dials the region's first hotline number, WhatsApp opens the region's
-/// WhatsApp number. Where the region (or that number) is not available the
-/// bar shows a localized "not available" message instead of guessing.
+/// verified Support region data — never invented: the branch's general
+/// number, or the area customer service the customer picks (see
+/// [pickOrderNumber]). Only while the customer's region is unknown does
+/// the bar show a localized "not available" message.
 class OrderContactBar extends StatefulWidget {
   const OrderContactBar({
     super.key,
@@ -398,12 +518,12 @@ class _OrderContactBarState extends State<OrderContactBar> {
   Future<void> _callOrders() async {
     if (_isLaunching) return;
     final region = widget.region;
-    final numbers = region?.hotlineNumbers ?? const <String>[];
-    final number = numbers.isEmpty ? null : numbers.first;
-    if (number == null || number.trim().isEmpty) {
+    if (region == null) {
       _showSnackBar(context.t('stockCheck.callUnavailable'));
       return;
     }
+    final number = await pickOrderNumber(context, region, forWhatsApp: false);
+    if (!mounted || number == null) return;
     setState(() => _isLaunching = true);
     try {
       final result = await widget.phoneLauncher.call(number);
@@ -419,21 +539,18 @@ class _OrderContactBarState extends State<OrderContactBar> {
   Future<void> _openWhatsApp() async {
     if (_isLaunching) return;
     final region = widget.region;
-    final number = region?.whatsappNumber;
-    if (region == null || number == null || number.trim().isEmpty) {
-      _showSnackBar(
-        region == null
-            ? context.t('stockCheck.whatsappUnavailable')
-            : context.t(
-                'support.whatsappUnavailable',
-                params: {'region': region.id.localizedName(context)},
-              ),
-      );
+    if (region == null) {
+      _showSnackBar(context.t('stockCheck.whatsappUnavailable'));
       return;
     }
+    final number = await pickOrderNumber(context, region, forWhatsApp: true);
+    if (!mounted || number == null) return;
     setState(() => _isLaunching = true);
     try {
-      final result = await widget.whatsAppLauncher.open(number);
+      final result = await widget.whatsAppLauncher.open(
+        number,
+        dialCode: region.id.dialCode,
+      );
       if (!mounted) return;
       if (!result.succeeded) {
         _showSnackBar(

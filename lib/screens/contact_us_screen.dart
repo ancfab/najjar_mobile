@@ -340,6 +340,10 @@ class _ContactUsScreenState extends State<ContactUsScreen> {
                       const SizedBox(height: 20),
                       _buildRegionalContacts(),
                     ],
+                    if (_region.deliveryNote != null) ...[
+                      const SizedBox(height: 20),
+                      _buildDelivery(),
+                    ],
                     const SizedBox(height: 20),
                     _buildFormCard(),
                     const SizedBox(height: 24),
@@ -657,12 +661,16 @@ class _ContactUsScreenState extends State<ContactUsScreen> {
   }
 
   Widget _buildRegionalContacts() {
-    final upholstery = _region.regionalContacts
-        .where((c) => c.category == SupportContactCategory.upholsteryFabrics)
-        .toList();
-    final curtains = _region.regionalContacts
-        .where((c) => c.category == SupportContactCategory.curtains)
-        .toList();
+    // One group per category, in the enum's order.
+    final groups = [
+      for (final category in SupportContactCategory.values)
+        (
+          category,
+          _region.regionalContacts
+              .where((c) => c.category == category)
+              .toList(),
+        ),
+    ].where((group) => group.$2.isNotEmpty);
 
     return Container(
       key: const ValueKey('contact-regional-contacts-section'),
@@ -685,20 +693,61 @@ class _ContactUsScreenState extends State<ContactUsScreen> {
               color: AppColors.grayText,
             ),
           ),
-          if (upholstery.isNotEmpty) ...[
+          for (final (category, contacts) in groups) ...[
             const SizedBox(height: 14),
-            _buildRegionalContactGroup(
-              context.t('contactUs.upholsteryFabricsLabel'),
-              upholstery,
-            ),
+            _buildRegionalContactGroup(context.t(category.labelKey), contacts),
           ],
-          if (curtains.isNotEmpty) ...[
-            const SizedBox(height: 14),
-            _buildRegionalContactGroup(
-              context.t('contactUs.curtainsLabel'),
-              curtains,
+        ],
+      ),
+    );
+  }
+
+  /// Where the selected branch delivers.
+  Widget _buildDelivery() {
+    final key = _region.deliveryNoteKey;
+    return Container(
+      key: const ValueKey('contact-delivery-section'),
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            context.t('contactUs.deliveryLabel'),
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 1.0,
+              color: AppColors.grayText,
             ),
-          ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(
+                Icons.local_shipping_outlined,
+                size: 20,
+                color: AppColors.primaryNavy,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  key == null ? _region.deliveryNote! : context.t(key),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    height: 1.4,
+                    color: AppColors.textNavy,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ],
       ),
     );

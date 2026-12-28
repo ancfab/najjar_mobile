@@ -67,9 +67,37 @@ extension SupportRegionIdLabel on SupportRegionId {
   String localizedName(BuildContext context) => context.t(translationKey);
 }
 
-/// Which product line a [SupportRegionalContact] represents, used to group
-/// Syria's regional representatives on the Contact Us screen.
-enum SupportContactCategory { upholsteryFabrics, curtains }
+/// Which group a [SupportRegionalContact] belongs to, used to group a
+/// region's contacts on the Contact Us screen (in this order).
+enum SupportContactCategory {
+  /// Customer service for upholstery fabrics (Syria).
+  upholsteryFabrics,
+
+  /// Customer service for curtains (Syria).
+  curtains,
+
+  /// Customer service for every product (the other branches).
+  customerService,
+
+  /// Showroom sales.
+  showroomSales,
+
+  /// Sales representatives (المندوبين), each covering an area.
+  salesRepresentatives,
+
+  /// Job applications and the marketing manager.
+  careersMarketing;
+
+  /// Whether a customer places an order through this contact: customer
+  /// service and showroom sales, never a representative or careers.
+  bool get takesOrders => switch (this) {
+    upholsteryFabrics || curtains || customerService || showroomSales => true,
+    salesRepresentatives || careersMarketing => false,
+  };
+
+  /// Translation key for this group's heading.
+  String get labelKey => 'contactUs.${name}Label';
+}
 
 /// Stable identifier for a verified office city, used to look up its
 /// localized display name under the `supportCity.*` translation keys.
@@ -89,27 +117,68 @@ enum SupportCityId {
   String get translationKey => 'supportCity.$name';
 }
 
-/// Stable identifier for a Syria regional-contact's coverage area, used to
+/// Stable identifier for a regional contact's coverage area, used to
 /// look up its localized display name under the `supportArea.*`
 /// translation keys. Null on a [SupportRegionalContact] whose area text
 /// hasn't been confirmed for translation yet, in which case callers fall
 /// back to the raw [SupportRegionalContact.area] string.
 enum SupportAreaId {
+  // Syria
   daraaSweida,
   idlib,
   cityCenterWesternGhouta,
   easternGhouta,
   homsHama,
   coast,
+  coastAleppo,
   allGovernorates,
-  damascus;
+  damascus,
+  damascusCountryside,
+  homs,
+  daraa,
+  hama,
+  aleppo,
+  raqqaQamishliDeirEzzor,
+  // UAE
+  ajmanDubaiSharjahAbuDhabi,
+  alAinFujairahRakUaq,
+  sharjah,
+  ajman,
+  dubai,
+  dubaiDragonMart,
+  fujairah,
+  alAin,
+  abuDhabi,
+  rakUaq,
+  // Oman
+  muscatInteriorNizwaIbriSalalah,
+  muscatSeebBarkaRustaqSoharBuraimiSurJaalan,
+  muscatSeebKhoudMawalehHail,
+  muscatBarkaRumaisMaabilah,
+  rustaqSoharBuraimi,
+  surJaalan,
+  muscatInterior,
+  nizwaIbri,
+  salalah,
+  // Iraq
+  erbil,
+  duhok,
+  zakho,
+  kirkuk,
+  sulaymaniyah,
+  baghdad,
+  // Lebanon
+  northBekaaTripoli,
+  south,
+  beirutDahiyehMountLebanon;
 
   String get translationKey => 'supportArea.$name';
 }
 
-/// A single named regional support representative for a region (currently
-/// only populated for Syria), shown in the Contact Us screen's "Regional
-/// Contacts" section.
+/// A single named contact for a region (customer service, showroom sales,
+/// a sales representative or careers), shown in the Contact Us screen's
+/// "Regional Contacts" section. [area] is empty for a contact who covers
+/// the whole branch.
 ///
 /// [phone] is nullable: at least one verified representative (Syria's "عز")
 /// has no telephone number of their own and is reached through the numbers
@@ -208,6 +277,8 @@ class SupportRegionData {
     this.hotlineNumbers = const [],
     this.supportHours,
     this.regionalContacts = const [],
+    this.deliveryNote,
+    this.deliveryNoteKey,
   });
 
   final SupportRegionId id;
@@ -248,7 +319,42 @@ class SupportRegionData {
   /// "Mon-Fri 09:00-18:00"). Null until a verified schedule exists.
   final String? supportHours;
 
-  /// Named regional representatives for this region (currently only
-  /// populated for Syria). Empty for regions with no such representatives.
+  /// Named contacts for this region: customer service, showroom sales,
+  /// sales representatives and careers. Empty when none are known.
   final List<SupportRegionalContact> regionalContacts;
+
+  /// Where this branch delivers, as written by the branch. Null when not
+  /// stated.
+  final String? deliveryNote;
+
+  /// Translation key for [deliveryNote]'s localized text.
+  final String? deliveryNoteKey;
+
+  /// The branch's general number for orders by WhatsApp: its verified
+  /// WhatsApp number, else its first hotline. Null when the branch has no
+  /// general number (Syria), where the customer picks their area's
+  /// customer service from [orderContacts] instead.
+  String? get orderWhatsAppNumber =>
+      _firstNonBlank([whatsappNumber, ...hotlineNumbers]);
+
+  /// The branch's general number for calling orders: its first hotline,
+  /// else its WhatsApp number. Null when the branch has no general number.
+  String? get orderCallNumber =>
+      _firstNonBlank([...hotlineNumbers, whatsappNumber]);
+
+  /// The contacts that take orders and have a number of their own, for a
+  /// branch with no general number.
+  List<SupportRegionalContact> get orderContacts => [
+    for (final contact in regionalContacts)
+      if (contact.category.takesOrders &&
+          (contact.phone?.trim().isNotEmpty ?? false))
+        contact,
+  ];
+
+  static String? _firstNonBlank(List<String?> numbers) {
+    for (final number in numbers) {
+      if (number != null && number.trim().isNotEmpty) return number;
+    }
+    return null;
+  }
 }

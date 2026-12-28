@@ -1,8 +1,9 @@
 import '../models/support_region.dart';
 
-// Verified contact details per region. Fields left unset (whatsappNumber,
-// supportHours, and any officeAddress/hotlineNumbers not listed below) have
-// no confirmed production value yet — leave them null/empty rather than
+// Verified contact details per region, from ANC's own contact list (ANC
+// Numbers, December 2026). Fields left unset (supportHours, and any
+// officeAddress/hotlineNumbers not listed below) have no confirmed
+// production value yet — leave them null/empty rather than
 // filling them with a placeholder-looking value. The Support and Contact Us
 // screens both treat an unset field as "omit", never as "not yet
 // available" invented copy.
@@ -11,7 +12,8 @@ const List<SupportRegionData> kSupportRegions = [
     id: SupportRegionId.uae,
     displayName: 'UAE',
     supportEmail: 'accounting01@anc-uae.com',
-    hotlineNumbers: ['+971 56 511 0448'],
+    whatsappNumber: '+971 56 412 7448',
+    hotlineNumbers: ['+971 56 412 7448', '+971 56 511 0448'],
     officeLocations: [
       SupportOfficeLocation(
         city: 'Sharjah',
@@ -21,6 +23,96 @@ const List<SupportRegionData> kSupportRegions = [
         name: 'ANC Najjar Fabric',
       ),
     ],
+    regionalContacts: [
+      SupportRegionalContact(
+        name: 'شذيب',
+        category: SupportContactCategory.customerService,
+        area: 'عجمان - دبي - الشارقة - أبو ظبي',
+        areaId: SupportAreaId.ajmanDubaiSharjahAbuDhabi,
+        phone: '+971 56 511 0448',
+      ),
+      SupportRegionalContact(
+        name: 'محمد',
+        category: SupportContactCategory.customerService,
+        area: 'العين - الفجيرة - رأس الخيمة - أم القيوين',
+        areaId: SupportAreaId.alAinFujairahRakUaq,
+        phone: '+971 56 412 7448',
+      ),
+      SupportRegionalContact(
+        name: 'محمود',
+        category: SupportContactCategory.salesRepresentatives,
+        area: 'الشارقة',
+        areaId: SupportAreaId.sharjah,
+        phone: '+971 56 546 5986',
+      ),
+      SupportRegionalContact(
+        name: 'شاه حسين',
+        category: SupportContactCategory.salesRepresentatives,
+        area: 'الشارقة',
+        areaId: SupportAreaId.sharjah,
+        phone: '+971 56 511 9950',
+      ),
+      SupportRegionalContact(
+        name: 'سمير',
+        category: SupportContactCategory.salesRepresentatives,
+        area: 'عجمان',
+        areaId: SupportAreaId.ajman,
+        phone: '+971 56 509 3448',
+      ),
+      SupportRegionalContact(
+        name: 'حسين',
+        category: SupportContactCategory.salesRepresentatives,
+        area: 'دبي',
+        areaId: SupportAreaId.dubai,
+        phone: '+971 54 996 5649',
+      ),
+      SupportRegionalContact(
+        name: 'مسعود',
+        category: SupportContactCategory.salesRepresentatives,
+        area: 'دبي - السوق الصيني Dragon Mart',
+        areaId: SupportAreaId.dubaiDragonMart,
+        phone: '+971 56 509 2544',
+      ),
+      SupportRegionalContact(
+        name: 'أسعد',
+        category: SupportContactCategory.salesRepresentatives,
+        area: 'الفجيرة',
+        areaId: SupportAreaId.fujairah,
+        phone: '+971 56 546 5630',
+      ),
+      SupportRegionalContact(
+        name: 'اشتياق',
+        category: SupportContactCategory.salesRepresentatives,
+        area: 'العين',
+        areaId: SupportAreaId.alAin,
+        phone: '+971 50 852 1281',
+      ),
+      SupportRegionalContact(
+        name: 'علي',
+        category: SupportContactCategory.salesRepresentatives,
+        area: 'أبو ظبي',
+        areaId: SupportAreaId.abuDhabi,
+        phone: '+971 56 998 7546',
+      ),
+      SupportRegionalContact(
+        name: 'عبد الرحمن',
+        category: SupportContactCategory.salesRepresentatives,
+        area: 'أبو ظبي',
+        areaId: SupportAreaId.abuDhabi,
+        phone: '+971 56 509 2445',
+      ),
+      SupportRegionalContact(
+        name: 'محمد وقاص',
+        category: SupportContactCategory.salesRepresentatives,
+        area: 'رأس الخيمة - أم القيوين',
+        areaId: SupportAreaId.rakUaq,
+        phone: '+971 56 685 9094',
+      ),
+    ],
+    deliveryNote:
+        'عن طريق السيارات: الشارقة - عجمان - Dragon Mart في دبي - بعض مناطق '
+        'دبي. أما باقي المناطق التوصيل مأجور عن طريق شركة توصيل.',
+    deliveryNoteKey: 'supportDelivery.uae',
   ),
   SupportRegionData(
     id: SupportRegionId.syria,
@@ -41,20 +133,22 @@ const List<SupportRegionData> kSupportRegions = [
         // yet confirmed for translation — see the localization audit.
       ),
     ],
+    // No general number: orders go to the customer service for the
+    // customer's area (see SupportRegionData.orderContacts).
     regionalContacts: [
       SupportRegionalContact(
-        name: 'روى',
+        name: 'غيداء',
         category: SupportContactCategory.upholsteryFabrics,
         area: 'درعا - السويداء',
         areaId: SupportAreaId.daraaSweida,
         phone: '0989204480',
       ),
       SupportRegionalContact(
-        name: 'روى',
+        name: 'غيداء',
         category: SupportContactCategory.upholsteryFabrics,
         area: 'إدلب',
         areaId: SupportAreaId.idlib,
-        phone: '0989433377',
+        phone: '0989443377',
       ),
       SupportRegionalContact(
         name: 'نور',
@@ -78,10 +172,10 @@ const List<SupportRegionData> kSupportRegions = [
         phone: '0989204492',
       ),
       SupportRegionalContact(
-        name: 'دلع',
+        name: 'غيداء',
         category: SupportContactCategory.upholsteryFabrics,
-        area: 'الساحل',
-        areaId: SupportAreaId.coast,
+        area: 'الساحل - حلب',
+        areaId: SupportAreaId.coastAleppo,
         phone: '0989204491',
       ),
       SupportRegionalContact(
@@ -106,12 +200,84 @@ const List<SupportRegionData> kSupportRegions = [
         areaId: SupportAreaId.allGovernorates,
         phone: '0989443382',
       ),
+      SupportRegionalContact(
+        name: 'الأستاذ أنس',
+        category: SupportContactCategory.showroomSales,
+        area: '',
+        phone: '0989443374',
+      ),
+      SupportRegionalContact(
+        name: 'يوسف مرشد',
+        category: SupportContactCategory.salesRepresentatives,
+        area: 'حمص',
+        areaId: SupportAreaId.homs,
+        phone: '0989204488',
+      ),
+      SupportRegionalContact(
+        name: 'أحمد',
+        category: SupportContactCategory.salesRepresentatives,
+        area: 'درعا',
+        areaId: SupportAreaId.daraa,
+        phone: '0989204496',
+      ),
+      SupportRegionalContact(
+        name: 'صهيب',
+        category: SupportContactCategory.salesRepresentatives,
+        area: 'حماة',
+        areaId: SupportAreaId.hama,
+        phone: '0989204490',
+      ),
+      SupportRegionalContact(
+        name: 'محمد نجار',
+        category: SupportContactCategory.salesRepresentatives,
+        area: 'إدلب',
+        areaId: SupportAreaId.idlib,
+        phone: '0983222831',
+      ),
+      SupportRegionalContact(
+        name: 'عبد الرحيم',
+        category: SupportContactCategory.salesRepresentatives,
+        area: 'دمشق وريفها',
+        areaId: SupportAreaId.damascusCountryside,
+        phone: '0989204487',
+      ),
+      SupportRegionalContact(
+        name: 'مفروشات جودي الجبل',
+        category: SupportContactCategory.salesRepresentatives,
+        area: 'الساحل',
+        areaId: SupportAreaId.coast,
+        phone: '0991395158',
+      ),
+      SupportRegionalContact(
+        name: 'أحمد الشامي',
+        category: SupportContactCategory.salesRepresentatives,
+        area: 'حلب',
+        areaId: SupportAreaId.aleppo,
+        phone: '0933454401',
+      ),
+      SupportRegionalContact(
+        name: 'حسين',
+        category: SupportContactCategory.salesRepresentatives,
+        area: 'الرقة - القامشلي - دير الزور',
+        areaId: SupportAreaId.raqqaQamishliDeirEzzor,
+        phone: '0981171906',
+      ),
+      SupportRegionalContact(
+        name: 'الأستاذ أنس',
+        category: SupportContactCategory.careersMarketing,
+        area: '',
+        phone: '0989443384',
+      ),
     ],
+    deliveryNote: 'جميع المحافظات، ويوجد وكيل في حلب.',
+    deliveryNoteKey: 'supportDelivery.syria',
   ),
   SupportRegionData(
     id: SupportRegionId.iraq,
     displayName: 'Iraq',
     supportEmail: 'accounting@najjar-lb.com',
+    whatsappNumber: '+964 751 401 8555',
+    hotlineNumbers: ['+964 751 401 8555'],
     officeLocations: [
       SupportOfficeLocation(
         city: 'Erbil',
@@ -127,14 +293,110 @@ const List<SupportRegionData> kSupportRegions = [
         address: 'شارع 60، جانب مستشفى بخشين',
         // addressKey intentionally omitted: this address's wording is not
         // yet confirmed for translation — see the localization audit.
-        phone: '+964 750 166 1000',
+        phone: '+964 751 166 1000',
       ),
     ],
+    regionalContacts: [
+      SupportRegionalContact(
+        name: 'وارين',
+        category: SupportContactCategory.customerService,
+        area: 'أربيل',
+        areaId: SupportAreaId.erbil,
+        phone: '+964 751 401 8777',
+      ),
+      SupportRegionalContact(
+        name: 'محمد',
+        category: SupportContactCategory.customerService,
+        area: 'أربيل',
+        areaId: SupportAreaId.erbil,
+        phone: '+964 751 736 4579',
+      ),
+      SupportRegionalContact(
+        name: 'هەورو',
+        category: SupportContactCategory.customerService,
+        area: 'دهوك',
+        areaId: SupportAreaId.duhok,
+        phone: '+964 751 401 8333',
+      ),
+      SupportRegionalContact(
+        name: 'هەورو',
+        category: SupportContactCategory.customerService,
+        area: 'زاخو',
+        areaId: SupportAreaId.zakho,
+        phone: '+964 751 401 8333',
+      ),
+      SupportRegionalContact(
+        name: 'هەورو',
+        category: SupportContactCategory.customerService,
+        area: 'كركوك',
+        areaId: SupportAreaId.kirkuk,
+        phone: '+964 775 871 0225',
+      ),
+      SupportRegionalContact(
+        name: 'ليزان',
+        category: SupportContactCategory.customerService,
+        area: 'السليمانية',
+        areaId: SupportAreaId.sulaymaniyah,
+        phone: '+964 751 166 1000',
+      ),
+      SupportRegionalContact(
+        name: 'محمد',
+        category: SupportContactCategory.customerService,
+        area: 'بغداد',
+        areaId: SupportAreaId.baghdad,
+        phone: '+964 775 666 8668',
+      ),
+      SupportRegionalContact(
+        name: 'عباس',
+        category: SupportContactCategory.salesRepresentatives,
+        area: 'أربيل',
+        areaId: SupportAreaId.erbil,
+        phone: '+964 750 053 3633',
+      ),
+      SupportRegionalContact(
+        name: 'عبدالله',
+        category: SupportContactCategory.salesRepresentatives,
+        area: 'دهوك',
+        areaId: SupportAreaId.duhok,
+        phone: '+964 750 555 9662',
+      ),
+      SupportRegionalContact(
+        name: 'عبدالله',
+        category: SupportContactCategory.salesRepresentatives,
+        area: 'زاخو',
+        areaId: SupportAreaId.zakho,
+        phone: '+964 750 555 9662',
+      ),
+      SupportRegionalContact(
+        name: 'ديار',
+        category: SupportContactCategory.salesRepresentatives,
+        area: 'كركوك',
+        areaId: SupportAreaId.kirkuk,
+        phone: '+964 773 975 8191',
+      ),
+      SupportRegionalContact(
+        name: 'كيوان',
+        category: SupportContactCategory.salesRepresentatives,
+        area: 'السليمانية',
+        areaId: SupportAreaId.sulaymaniyah,
+        phone: '+964 773 505 0404',
+      ),
+      SupportRegionalContact(
+        name: 'أسامة',
+        category: SupportContactCategory.salesRepresentatives,
+        area: 'بغداد',
+        areaId: SupportAreaId.baghdad,
+        phone: '+964 775 100 3300',
+      ),
+    ],
+    deliveryNote: 'جميع المحافظات المذكورة.',
+    deliveryNoteKey: 'supportDelivery.iraq',
   ),
   SupportRegionData(
     id: SupportRegionId.oman,
     displayName: 'Oman',
     supportEmail: 'mhd.oman@anc-uae.com',
+    whatsappNumber: '+968 9819 8501',
     hotlineNumbers: ['+968 9819 8501'],
     officeLocations: [
       SupportOfficeLocation(
@@ -145,6 +407,74 @@ const List<SupportRegionData> kSupportRegions = [
         // yet confirmed for translation — see the localization audit.
       ),
     ],
+    regionalContacts: [
+      SupportRegionalContact(
+        name: 'عمير',
+        category: SupportContactCategory.customerService,
+        area: 'مسقط (الجديدة أو الداخلية) - نزوى - عبري - صلالة',
+        areaId: SupportAreaId.muscatInteriorNizwaIbriSalalah,
+        phone: '+968 9234 5950',
+      ),
+      SupportRegionalContact(
+        name: 'اسكندر',
+        category: SupportContactCategory.customerService,
+        area:
+            'مسقط (السيب - الخوض - الموالح - حيل - بركاء - الرميس - المعبيلة) - رستاق - صحار - البريمي - صور - جعلان',
+        areaId: SupportAreaId.muscatSeebBarkaRustaqSoharBuraimiSurJaalan,
+        phone: '+968 9234 5514',
+      ),
+      SupportRegionalContact(
+        name: 'وليد',
+        category: SupportContactCategory.salesRepresentatives,
+        area: 'مسقط (السيب - الخوض - الموالح - حيل)',
+        areaId: SupportAreaId.muscatSeebKhoudMawalehHail,
+        phone: '+968 9234 5002',
+      ),
+      SupportRegionalContact(
+        name: 'علي',
+        category: SupportContactCategory.salesRepresentatives,
+        area: 'مسقط (بركاء - الرميس - المعبيلة)',
+        areaId: SupportAreaId.muscatBarkaRumaisMaabilah,
+        phone: '+968 9234 5619',
+      ),
+      SupportRegionalContact(
+        name: 'مزامل',
+        category: SupportContactCategory.salesRepresentatives,
+        area: 'رستاق - صحار - البريمي',
+        areaId: SupportAreaId.rustaqSoharBuraimi,
+        phone: '+968 9234 5642',
+      ),
+      SupportRegionalContact(
+        name: 'نيسر',
+        category: SupportContactCategory.salesRepresentatives,
+        area: 'صور - جعلان',
+        areaId: SupportAreaId.surJaalan,
+        phone: '+968 9234 5685',
+      ),
+      SupportRegionalContact(
+        name: 'بشير',
+        category: SupportContactCategory.salesRepresentatives,
+        area: 'مسقط (الجديدة أو الداخلية)',
+        areaId: SupportAreaId.muscatInterior,
+        phone: '+968 9234 5682',
+      ),
+      SupportRegionalContact(
+        name: 'فيصل',
+        category: SupportContactCategory.salesRepresentatives,
+        area: 'نزوى - عبري',
+        areaId: SupportAreaId.nizwaIbri,
+        phone: '+968 9234 5727',
+      ),
+      SupportRegionalContact(
+        name: 'عرفان',
+        category: SupportContactCategory.salesRepresentatives,
+        area: 'صلالة',
+        areaId: SupportAreaId.salalah,
+        phone: '+968 9850 2566',
+      ),
+    ],
+    deliveryNote: 'كامل ولايات سلطنة عمان.',
+    deliveryNoteKey: 'supportDelivery.oman',
   ),
   SupportRegionData(
     id: SupportRegionId.lebanon,
@@ -152,6 +482,7 @@ const List<SupportRegionData> kSupportRegions = [
     supportEmail: 'info@najjar-lb.com',
     officeAddress: 'طريق المطار - شركة النجار',
     officeAddressKey: 'supportAddress.lebanonOffice',
+    whatsappNumber: '+961 79 303 551',
     hotlineNumbers: ['+961 79 303 551', '+961 81 107 942', '+961 76 408 455'],
     officeLocations: [
       SupportOfficeLocation(
@@ -159,6 +490,29 @@ const List<SupportRegionData> kSupportRegions = [
         cityIds: [SupportCityId.beirut],
         address: 'جنب السفارة الكويتية',
         addressKey: 'supportAddress.lebanonBeirut',
+      ),
+    ],
+    regionalContacts: [
+      SupportRegionalContact(
+        name: 'مها',
+        category: SupportContactCategory.customerService,
+        area: 'الشمال (البقاع - طرابلس)',
+        areaId: SupportAreaId.northBekaaTripoli,
+        phone: '+961 76 408 455',
+      ),
+      SupportRegionalContact(
+        name: 'آية',
+        category: SupportContactCategory.customerService,
+        area: 'الجنوب',
+        areaId: SupportAreaId.south,
+        phone: '+961 81 107 942',
+      ),
+      SupportRegionalContact(
+        name: 'رشا',
+        category: SupportContactCategory.customerService,
+        area: 'بيروت - الضاحية - الجبل',
+        areaId: SupportAreaId.beirutDahiyehMountLebanon,
+        phone: '+961 79 303 551',
       ),
     ],
   ),

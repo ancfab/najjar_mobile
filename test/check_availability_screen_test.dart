@@ -2148,8 +2148,8 @@ void main() {
       );
     });
 
-    testWidgets('WhatsApp with no verified number for the region shows a '
-        '"not available" message and opens nothing', (tester) async {
+    testWidgets('WhatsApp opens the branch\'s general number from the real '
+        'contact list', (tester) async {
       final client = FakeUrlLauncherClient(nativeResult: true, webResult: true);
       await _pumpStockScreen(
         tester,
@@ -2161,12 +2161,61 @@ void main() {
       );
       await openVariationPage(tester);
       await tester.tap(find.byKey(const ValueKey('stock-whatsapp-button')));
-      await tester.pump();
+      await tester.pumpAndSettle();
 
-      expect(client.attemptedUris, isEmpty);
+      expect(client.attemptedUris, hasLength(1));
       expect(
-        find.text('WhatsApp support is not available for UAE yet.'),
-        findsOneWidget,
+        client.attemptedUris.single.queryParameters['phone'],
+        '971564127448',
+      );
+      expect(find.textContaining('WhatsApp is not available'), findsNothing);
+      expect(
+        find.textContaining('phone number is not available'),
+        findsNothing,
+      );
+    });
+
+    testWidgets('In Syria, which has no general number, WhatsApp and Call '
+        'orders ask for the area and use its customer service', (tester) async {
+      final whatsApp = FakeUrlLauncherClient(nativeResult: true);
+      final phone = FakeUrlLauncherClient(telResult: true);
+      await _pumpStockScreen(
+        tester,
+        390,
+        catalogueSearchService: FakeItemCatalogueSearchService()
+          ..defaultResultBuilder = _singleVariationExactMatch,
+        authService: _authServiceFor(session: _session(country: 'SY')),
+        whatsAppLauncher: WhatsAppLauncher(client: whatsApp),
+        phoneLauncher: PhoneLauncher(client: phone),
+      );
+      await openVariationPage(tester);
+
+      await tester.tap(find.byKey(const ValueKey('stock-whatsapp-button')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('order-contact-sheet')), findsOneWidget);
+      expect(find.text('Choose your area'), findsOneWidget);
+      expect(whatsApp.attemptedUris, isEmpty);
+
+      // The first area: Daraa - Sweida, 0989204480 → +963 989 204 480.
+      await tester.tap(find.byKey(const ValueKey('order-contact-0')));
+      await tester.pumpAndSettle();
+      expect(whatsApp.attemptedUris, hasLength(1));
+      expect(
+        whatsApp.attemptedUris.single.queryParameters['phone'],
+        '963989204480',
+      );
+
+      // Closing the sheet without choosing calls nobody.
+      await tester.tap(find.byKey(const ValueKey('stock-call-orders-button')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('order-contact-sheet')), findsOneWidget);
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+      expect(phone.attemptedUris, isEmpty);
+      expect(find.textContaining('WhatsApp is not available'), findsNothing);
+      expect(
+        find.textContaining('phone number is not available'),
+        findsNothing,
       );
     });
 

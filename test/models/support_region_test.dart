@@ -1,8 +1,11 @@
 // Unit tests for the verified per-region Contact Us / Support data in
-// kSupportRegions, and the SupportRegionalContact model it's built from.
+// kSupportRegions (from ANC's own contact list, December 2026), and the SupportRegionalContact model it's built from.
 // These are pure data checks: no widget pumping needed, so a future edit
 // that accidentally invents or drops a verified contact field fails fast
 // here.
+
+import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
@@ -45,8 +48,8 @@ void main() {
   });
 
   group('Lebanon', () {
-    test('has verified email, office, and three verified phone numbers; no '
-        'regional contacts', () {
+    test('has verified email, office, three verified phone numbers and its '
+        'three area customer service contacts', () {
       final lebanon = region(SupportRegionId.lebanon);
 
       expect(lebanon.supportEmail, 'info@najjar-lb.com');
@@ -56,7 +59,14 @@ void main() {
         '+961 81 107 942',
         '+961 76 408 455',
       ]);
-      expect(lebanon.regionalContacts, isEmpty);
+      expect(lebanon.regionalContacts, hasLength(3));
+      expect(
+        lebanon.regionalContacts.every(
+          (c) => c.category == SupportContactCategory.customerService,
+        ),
+        isTrue,
+      );
+      expect(lebanon.deliveryNote, isNull);
     });
 
     test('has exactly one verified office location: Beirut, with the '
@@ -72,11 +82,10 @@ void main() {
       expect(beirut.phone, isNull);
     });
 
-    test('the phone numbers are not labeled as WhatsApp: no verified '
-        'WhatsApp number exists for Lebanon', () {
+    test('WhatsApp goes to the general number', () {
       final lebanon = region(SupportRegionId.lebanon);
 
-      expect(lebanon.whatsappNumber, isNull);
+      expect(lebanon.whatsappNumber, '+961 79 303 551');
     });
 
     test('has no verified support-hours schedule', () {
@@ -87,13 +96,27 @@ void main() {
   });
 
   group('UAE', () {
-    test('has verified email and phone, no office/regional contacts', () {
+    test('has the general number first, its customer service and sales '
+        'representatives, and where it delivers', () {
       final uae = region(SupportRegionId.uae);
 
       expect(uae.supportEmail, 'accounting01@anc-uae.com');
-      expect(uae.hotlineNumbers, ['+971 56 511 0448']);
+      expect(uae.whatsappNumber, '+971 56 412 7448');
+      expect(uae.hotlineNumbers, ['+971 56 412 7448', '+971 56 511 0448']);
       expect(uae.officeAddress, isNull);
-      expect(uae.regionalContacts, isEmpty);
+      expect(
+        uae.regionalContacts.where(
+          (c) => c.category == SupportContactCategory.customerService,
+        ),
+        hasLength(2),
+      );
+      expect(
+        uae.regionalContacts.where(
+          (c) => c.category == SupportContactCategory.salesRepresentatives,
+        ),
+        hasLength(10),
+      );
+      expect(uae.deliveryNoteKey, 'supportDelivery.uae');
     });
 
     test('has exactly one verified office location: Sharjah, with the '
@@ -110,13 +133,27 @@ void main() {
   });
 
   group('Oman', () {
-    test('has verified email and phone, no office/regional contacts', () {
+    test('has the general number, 2 customer service and 7 sales '
+        'representatives, and delivers everywhere', () {
       final oman = region(SupportRegionId.oman);
 
       expect(oman.supportEmail, 'mhd.oman@anc-uae.com');
+      expect(oman.whatsappNumber, '+968 9819 8501');
       expect(oman.hotlineNumbers, ['+968 9819 8501']);
       expect(oman.officeAddress, isNull);
-      expect(oman.regionalContacts, isEmpty);
+      expect(
+        oman.regionalContacts.where(
+          (c) => c.category == SupportContactCategory.customerService,
+        ),
+        hasLength(2),
+      );
+      expect(
+        oman.regionalContacts.where(
+          (c) => c.category == SupportContactCategory.salesRepresentatives,
+        ),
+        hasLength(7),
+      );
+      expect(oman.deliveryNoteKey, 'supportDelivery.oman');
     });
 
     test('has exactly one verified office location: Muscat / Seeb', () {
@@ -132,14 +169,27 @@ void main() {
   });
 
   group('Iraq', () {
-    test('has only a verified email; no office, hotline, or regional '
-        'contacts', () {
+    test('has the general number, 7 customer service and 6 sales '
+        'representatives', () {
       final iraq = region(SupportRegionId.iraq);
 
       expect(iraq.supportEmail, 'accounting@najjar-lb.com');
       expect(iraq.officeAddress, isNull);
-      expect(iraq.hotlineNumbers, isEmpty);
-      expect(iraq.regionalContacts, isEmpty);
+      expect(iraq.whatsappNumber, '+964 751 401 8555');
+      expect(iraq.hotlineNumbers, ['+964 751 401 8555']);
+      expect(
+        iraq.regionalContacts.where(
+          (c) => c.category == SupportContactCategory.customerService,
+        ),
+        hasLength(7),
+      );
+      expect(
+        iraq.regionalContacts.where(
+          (c) => c.category == SupportContactCategory.salesRepresentatives,
+        ),
+        hasLength(6),
+      );
+      expect(iraq.deliveryNoteKey, 'supportDelivery.iraq');
     });
 
     test('has exactly two verified office locations, each with its own '
@@ -157,7 +207,7 @@ void main() {
       expect(erbil.name, isNull);
 
       expect(sulaymaniyah.address, 'شارع 60، جانب مستشفى بخشين');
-      expect(sulaymaniyah.phone, '+964 750 166 1000');
+      expect(sulaymaniyah.phone, '+964 751 166 1000');
       expect(sulaymaniyah.name, isNull);
     });
   });
@@ -194,25 +244,38 @@ void main() {
       expect(aleppo.name, isNull);
     });
 
-    test('has exactly 9 regional contacts: 7 upholstery, 2 curtains', () {
-      final upholstery = syria.regionalContacts
-          .where((c) => c.category == SupportContactCategory.upholsteryFabrics)
-          .toList();
-      final curtains = syria.regionalContacts
-          .where((c) => c.category == SupportContactCategory.curtains)
-          .toList();
+    test('has 7 upholstery and 2 curtains customer service, showroom '
+        'sales, 8 sales representatives and careers', () {
+      int count(SupportContactCategory category) =>
+          syria.regionalContacts.where((c) => c.category == category).length;
 
-      expect(syria.regionalContacts, hasLength(9));
-      expect(upholstery, hasLength(7));
-      expect(curtains, hasLength(2));
+      expect(count(SupportContactCategory.upholsteryFabrics), 7);
+      expect(count(SupportContactCategory.curtains), 2);
+      expect(count(SupportContactCategory.showroomSales), 1);
+      expect(count(SupportContactCategory.salesRepresentatives), 8);
+      expect(count(SupportContactCategory.careersMarketing), 1);
+      expect(syria.deliveryNoteKey, 'supportDelivery.syria');
     });
 
-    test('روى (Idlib) has the verified phone number', () {
+    test('غيداء (Idlib) has the verified phone number', () {
       final match = syria.regionalContacts.firstWhere(
-        (c) => c.name == 'روى' && c.area == 'إدلب',
+        (c) => c.name == 'غيداء' && c.area == 'إدلب',
       );
-      expect(match.phone, '0989433377');
+      expect(match.phone, '0989443377');
       expect(match.category, SupportContactCategory.upholsteryFabrics);
+    });
+
+    test('has no general number, so orders go to the area customer '
+        'service, curtains and showroom contacts with a number', () {
+      expect(syria.orderWhatsAppNumber, isNull);
+      expect(syria.orderCallNumber, isNull);
+      // 7 upholstery minus عز (no number of their own), 2 curtains and
+      // showroom sales; never a representative or careers.
+      expect(syria.orderContacts, hasLength(9));
+      expect(
+        syria.orderContacts.map((c) => c.category),
+        isNot(contains(SupportContactCategory.salesRepresentatives)),
+      );
     });
 
     test('عز has no phone of its own but has a verified availability '
@@ -242,14 +305,21 @@ void main() {
     });
   });
 
-  test('no region has an invented WhatsApp number or support-hours '
-      'schedule', () {
+  test('every branch with a general number takes orders on it', () {
+    for (final id in [
+      SupportRegionId.uae,
+      SupportRegionId.iraq,
+      SupportRegionId.oman,
+      SupportRegionId.lebanon,
+    ]) {
+      final branch = region(id);
+      expect(branch.orderWhatsAppNumber, branch.whatsappNumber);
+      expect(branch.orderCallNumber, branch.hotlineNumbers.first);
+    }
+  });
+
+  test('no region has an invented support-hours schedule', () {
     for (final region in kSupportRegions) {
-      expect(
-        region.whatsappNumber,
-        isNull,
-        reason: '${region.displayName} has no verified WhatsApp number',
-      );
       expect(
         region.supportHours,
         isNull,
@@ -333,14 +403,49 @@ void main() {
       );
     });
 
-    test('every Syria regional contact has an areaId', () {
-      final syria = region(SupportRegionId.syria);
-      for (final contact in syria.regionalContacts) {
-        expect(
-          contact.areaId,
-          isNotNull,
-          reason: '${contact.name} (${contact.area}) has no areaId',
-        );
+    test('every regional contact with an area has an areaId', () {
+      for (final branch in kSupportRegions) {
+        for (final contact in branch.regionalContacts) {
+          if (contact.area.isEmpty) continue;
+          expect(
+            contact.areaId,
+            isNotNull,
+            reason: '${contact.name} (${contact.area}) has no areaId',
+          );
+        }
+      }
+    });
+
+    test('every area, group and delivery note is translated in English, '
+        'Arabic and French', () {
+      for (final file in ['english', 'arabic', 'french']) {
+        final json =
+            jsonDecode(File('assets/translation/$file.json').readAsStringSync())
+                as Map<String, dynamic>;
+        String? lookUp(String key) {
+          final (section, name) = (
+            key.substring(0, key.indexOf('.')),
+            key.substring(key.indexOf('.') + 1),
+          );
+          return (json[section] as Map<String, dynamic>?)?[name] as String?;
+        }
+
+        for (final id in SupportAreaId.values) {
+          expect(lookUp(id.translationKey), isNotNull, reason: '$file $id');
+        }
+        for (final category in SupportContactCategory.values) {
+          expect(
+            lookUp(category.labelKey),
+            isNotNull,
+            reason: '$file $category',
+          );
+        }
+        for (final branch in kSupportRegions) {
+          final key = branch.deliveryNoteKey;
+          if (key != null) {
+            expect(lookUp(key), isNotNull, reason: '$file $key');
+          }
+        }
       }
     });
 

@@ -101,7 +101,9 @@
     "orderMessageRequest": "Je souhaite commander {quantity} m de {itemNo}.",
     "orderMessageFabric": "Tissu : {description}",
     "orderMessageCatalogue": "Catalogue : {code}",
-    "orderMessageNote": "Note : {note}"
+    "orderMessageNote": "Note : {note}",
+    "chooseContactTitle": "Choisissez votre zone",
+    "chooseContactMessage": "Votre commande est envoyée au service client de votre zone."
   },
   "balanceCard": {
     "label": "SOLDE ACTUEL",
@@ -392,7 +394,42 @@
     "homsHama": "Homs - Hama",
     "coast": "La côte",
     "allGovernorates": "Tous les gouvernorats",
-    "damascus": "Damas"
+    "damascus": "Damas",
+    "coastAleppo": "Côte - Alep",
+    "damascusCountryside": "Damas et sa campagne",
+    "homs": "Homs",
+    "daraa": "Deraa",
+    "hama": "Hama",
+    "aleppo": "Alep",
+    "raqqaQamishliDeirEzzor": "Raqqa - Qamichli - Deir ez-Zor",
+    "ajmanDubaiSharjahAbuDhabi": "Ajman - Dubaï - Charjah - Abou Dabi",
+    "alAinFujairahRakUaq": "Al Aïn - Fujaïrah - Ras el Khaïmah - Oumm al Qaïwaïn",
+    "sharjah": "Charjah",
+    "ajman": "Ajman",
+    "dubai": "Dubaï",
+    "dubaiDragonMart": "Dubaï - Dragon Mart",
+    "fujairah": "Fujaïrah",
+    "alAin": "Al Aïn",
+    "abuDhabi": "Abou Dabi",
+    "rakUaq": "Ras el Khaïmah - Oumm al Qaïwaïn",
+    "muscatInteriorNizwaIbriSalalah": "Mascate (Al Jadida ou intérieur) - Nizwa - Ibri - Salalah",
+    "muscatSeebBarkaRustaqSoharBuraimiSurJaalan": "Mascate (Seeb - Al Khoud - Al Mawaleh - Hail - Barka - Rumais - Al Maabilah) - Rustaq - Sohar - Buraimi - Sour - Jaalan",
+    "muscatSeebKhoudMawalehHail": "Mascate (Seeb - Al Khoud - Al Mawaleh - Hail)",
+    "muscatBarkaRumaisMaabilah": "Mascate (Barka - Rumais - Al Maabilah)",
+    "rustaqSoharBuraimi": "Rustaq - Sohar - Buraimi",
+    "surJaalan": "Sour - Jaalan",
+    "muscatInterior": "Mascate (Al Jadida ou intérieur)",
+    "nizwaIbri": "Nizwa - Ibri",
+    "salalah": "Salalah",
+    "erbil": "Erbil",
+    "duhok": "Dohuk",
+    "zakho": "Zakho",
+    "kirkuk": "Kirkouk",
+    "sulaymaniyah": "Souleimaniye",
+    "baghdad": "Bagdad",
+    "northBekaaTripoli": "Nord (Békaa - Tripoli)",
+    "south": "Sud",
+    "beirutDahiyehMountLebanon": "Beyrouth - Dahiyé - Mont-Liban"
   },
   "supportAvailability": {
     "sixPmToNinePm": "De 18h00 à 21h00"
@@ -431,7 +468,12 @@
     "messageLabel": "CONTENU DU MESSAGE",
     "messageHint": "Parlez-nous davantage des besoins de votre projet...",
     "messageError": "Veuillez saisir un message.",
-    "sendButton": "ENVOYER L'E-MAIL"
+    "sendButton": "ENVOYER L'E-MAIL",
+    "customerServiceLabel": "Service client",
+    "showroomSalesLabel": "Ventes en salle d'exposition",
+    "salesRepresentativesLabel": "Représentants commerciaux",
+    "careersMarketingLabel": "Candidatures et responsable marketing",
+    "deliveryLabel": "LIVRAISON"
   },
   "contactSubject": {
     "orderStatusInquiry": "Demande sur l'état de la commande",
@@ -556,5 +598,11 @@
     "selectTitle": "Sélectionner l'indicatif du pays",
     "searchHint": "Rechercher par pays, indicatif ou code ISO",
     "noResults": "Aucun pays trouvé"
+  },
+  "supportDelivery": {
+    "syria": "Livraison dans tous les gouvernorats. Un agent est présent à Alep.",
+    "uae": "Nos véhicules livrent à Charjah, Ajman, Dragon Mart à Dubaï et dans certains quartiers de Dubaï. Les autres zones sont livrées, moyennant des frais, par une société de livraison.",
+    "oman": "Livraison dans toutes les wilayats du Sultanat d'Oman.",
+    "iraq": "Livraison dans tous les gouvernorats mentionnés ci-dessus."
   }
 }

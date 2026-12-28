@@ -48,16 +48,20 @@ class SupportRegionalContactTile extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          // The number moves under the name when both do not fit on one
+          // line (international numbers on a narrow phone).
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 2,
             children: [
-              Expanded(
-                child: Text(
-                  contact.name,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textNavy,
-                  ),
+              Text(
+                contact.name,
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textNavy,
                 ),
               ),
               if (phone != null)
@@ -88,14 +92,21 @@ class SupportRegionalContactTile extends StatelessWidget {
                             color: AppColors.primaryNavy,
                           ),
                           const SizedBox(width: 4),
-                          Directionality(
-                            textDirection: TextDirection.ltr,
-                            child: Text(
-                              phone,
-                              style: const TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.primaryNavy,
+                          // Shrinks rather than overflows on the narrowest
+                          // phones: a number is never cut off.
+                          Flexible(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Directionality(
+                                textDirection: TextDirection.ltr,
+                                child: Text(
+                                  phone,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.primaryNavy,
+                                  ),
+                                ),
                               ),
                             ),
                           ),
@@ -106,11 +117,13 @@ class SupportRegionalContactTile extends StatelessWidget {
                 ),
             ],
           ),
-          const SizedBox(height: 4),
-          Text(
-            _areaText(context),
-            style: const TextStyle(fontSize: 13, color: AppColors.grayText),
-          ),
+          if (_areaText(context).isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              _areaText(context),
+              style: const TextStyle(fontSize: 13, color: AppColors.grayText),
+            ),
+          ],
           if (_availabilityText(context) != null) ...[
             const SizedBox(height: 4),
             Text(

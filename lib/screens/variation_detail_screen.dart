@@ -832,23 +832,18 @@ class _OrderRequestSectionState extends State<_OrderRequestSection> {
       return;
     }
     final region = widget.region;
-    final number = region?.whatsappNumber;
-    if (region == null || number == null || number.trim().isEmpty) {
-      _showSnackBar(
-        region == null
-            ? context.t('stockCheck.whatsappUnavailable')
-            : context.t(
-                'support.whatsappUnavailable',
-                params: {'region': region.id.localizedName(context)},
-              ),
-      );
+    if (region == null) {
+      _showSnackBar(context.t('stockCheck.whatsappUnavailable'));
       return;
     }
     FocusScope.of(context).unfocus();
+    final number = await pickOrderNumber(context, region, forWhatsApp: true);
+    if (!mounted || number == null) return;
     setState(() => _isLaunching = true);
     try {
       final result = await widget.whatsAppLauncher.open(
         number,
+        dialCode: region.id.dialCode,
         text: _buildMessage(quantity),
       );
       if (!mounted) return;

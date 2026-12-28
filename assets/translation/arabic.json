@@ -101,7 +101,9 @@
     "orderMessageRequest": "أود طلب {quantity} متر من {itemNo}.",
     "orderMessageFabric": "القماش: {description}",
     "orderMessageCatalogue": "الكتالوج: {code}",
-    "orderMessageNote": "ملاحظة: {note}"
+    "orderMessageNote": "ملاحظة: {note}",
+    "chooseContactTitle": "اختر منطقتك",
+    "chooseContactMessage": "يصل طلبك إلى خدمة العملاء في منطقتك."
   },
   "balanceCard": {
     "label": "الرصيد الحالي",
@@ -392,7 +394,42 @@
     "homsHama": "حمص - حماة",
     "coast": "الساحل",
     "allGovernorates": "جميع المحافظات",
-    "damascus": "دمشق"
+    "damascus": "دمشق",
+    "coastAleppo": "الساحل - حلب",
+    "damascusCountryside": "دمشق وريفها",
+    "homs": "حمص",
+    "daraa": "درعا",
+    "hama": "حماة",
+    "aleppo": "حلب",
+    "raqqaQamishliDeirEzzor": "الرقة - القامشلي - دير الزور",
+    "ajmanDubaiSharjahAbuDhabi": "عجمان - دبي - الشارقة - أبو ظبي",
+    "alAinFujairahRakUaq": "العين - الفجيرة - رأس الخيمة - أم القيوين",
+    "sharjah": "الشارقة",
+    "ajman": "عجمان",
+    "dubai": "دبي",
+    "dubaiDragonMart": "دبي - السوق الصيني Dragon Mart",
+    "fujairah": "الفجيرة",
+    "alAin": "العين",
+    "abuDhabi": "أبو ظبي",
+    "rakUaq": "رأس الخيمة - أم القيوين",
+    "muscatInteriorNizwaIbriSalalah": "مسقط (الجديدة أو الداخلية) - نزوى - عبري - صلالة",
+    "muscatSeebBarkaRustaqSoharBuraimiSurJaalan": "مسقط (السيب - الخوض - الموالح - حيل - بركاء - الرميس - المعبيلة) - رستاق - صحار - البريمي - صور - جعلان",
+    "muscatSeebKhoudMawalehHail": "مسقط (السيب - الخوض - الموالح - حيل)",
+    "muscatBarkaRumaisMaabilah": "مسقط (بركاء - الرميس - المعبيلة)",
+    "rustaqSoharBuraimi": "رستاق - صحار - البريمي",
+    "surJaalan": "صور - جعلان",
+    "muscatInterior": "مسقط (الجديدة أو الداخلية)",
+    "nizwaIbri": "نزوى - عبري",
+    "salalah": "صلالة",
+    "erbil": "أربيل",
+    "duhok": "دهوك",
+    "zakho": "زاخو",
+    "kirkuk": "كركوك",
+    "sulaymaniyah": "السليمانية",
+    "baghdad": "بغداد",
+    "northBekaaTripoli": "الشمال (البقاع - طرابلس)",
+    "south": "الجنوب",
+    "beirutDahiyehMountLebanon": "بيروت - الضاحية - الجبل"
   },
   "supportAvailability": {
     "sixPmToNinePm": "من الساعة 6 مساءً وحتى الساعة 9 مساءً"
@@ -431,7 +468,12 @@
     "messageLabel": "نص الرسالة",
     "messageHint": "أخبرنا المزيد عن متطلبات مشروعك...",
     "messageError": "يرجى إدخال رسالة.",
-    "sendButton": "إرسال البريد الإلكتروني"
+    "sendButton": "إرسال البريد الإلكتروني",
+    "customerServiceLabel": "خدمة العملاء",
+    "showroomSalesLabel": "مبيعات الصالة",
+    "salesRepresentativesLabel": "المندوبون",
+    "careersMarketingLabel": "طلبات التوظيف ومدير التسويق",
+    "deliveryLabel": "التوصيل"
   },
   "contactSubject": {
     "orderStatusInquiry": "استفسار عن حالة الطلب",
@@ -556,5 +598,11 @@
     "selectTitle": "اختر رمز الدولة",
     "searchHint": "ابحث بالدولة أو الرمز أو رمز ISO",
     "noResults": "لم يتم العثور على دول"
+  },
+  "supportDelivery": {
+    "syria": "التوصيل لجميع المحافظات، ويوجد وكيل في حلب.",
+    "uae": "التوصيل بسياراتنا إلى الشارقة وعجمان وDragon Mart في دبي وبعض مناطق دبي. أما باقي المناطق فالتوصيل مأجور عن طريق شركة توصيل.",
+    "oman": "التوصيل لكامل ولايات سلطنة عمان.",
+    "iraq": "التوصيل لجميع المحافظات المذكورة."
   }
 }
