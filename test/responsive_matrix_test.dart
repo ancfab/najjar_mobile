@@ -320,19 +320,29 @@ final _pages = <_PageCase>[
     ),
   ),
   _PageCase(
-    'Variation Detail (checked)',
+    'Variation Detail (swiped to the next)',
     () => VariationDetailScreen(
       variation: _variation(0),
+      variations: [for (var i = 0; i < 3; i++) _variation(i)],
       commonItemNo: '1038',
       stockLookupService: _stock(),
       initials: 'AN',
     ),
     prepare: (tester) async {
-      final fabric = find.byKey(const ValueKey('variation-detail-swipe'));
+      final pages = find.byKey(const ValueKey('variation-detail-pages'));
       final isRtl =
-          Directionality.of(tester.element(fabric)) == TextDirection.rtl;
-      await tester.drag(fabric, Offset(isRtl ? -160 : 160, 0));
+          Directionality.of(tester.element(pages)) == TextDirection.rtl;
+      final width = tester.getSize(pages).width;
+      await tester.drag(pages, Offset((isRtl ? 0.7 : -0.7) * width, 0));
       await _settle(tester);
+      expect(
+        find.byKey(ValueKey('variation-page-${_variation(1).itemNo}')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('variation-swipe-message')),
+        findsOneWidget,
+      );
       expect(
         find.byKey(const ValueKey('variation-detail-availability-card')),
         findsOneWidget,

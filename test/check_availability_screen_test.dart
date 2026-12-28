@@ -29,6 +29,7 @@ import 'package:anc_fabrics/theme/app_colors.dart';
 import 'package:anc_fabrics/widgets/availability_search_card.dart';
 import 'package:anc_fabrics/widgets/custom_bottom_nav.dart';
 import 'package:anc_fabrics/widgets/stock_availability_widgets.dart';
+import 'package:anc_fabrics/widgets/swipe_between_hint.dart';
 import 'package:anc_fabrics/widgets/swipe_to_check.dart';
 
 import 'helpers/fake_auth_session_store.dart';
@@ -109,10 +110,10 @@ Future<void> _swipeToCheck(
   await tester.pumpAndSettle();
 }
 
-/// Pulls the open variation page's fabric far enough to check its stock.
-Future<void> _swipeOnDetail(WidgetTester tester, {double dx = 160}) async {
+/// Swipes the open variation page by [dx] (negative is a swipe to the left).
+Future<void> _swipePage(WidgetTester tester, double dx) async {
   await tester.drag(
-    find.byKey(const ValueKey('variation-detail-swipe')),
+    find.byKey(const ValueKey('variation-detail-item-no')),
     Offset(dx, 0),
   );
   await tester.pumpAndSettle();
@@ -894,14 +895,14 @@ void main() {
         await tester.tap(find.byKey(const ValueKey('variation-1012A01')));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 500));
-        // Three of its four siblings; the page waits for its own pull.
-        expect(service.callCount, 3);
+        // Three of its four siblings, and the page's own lookup.
+        expect(service.callCount, 4);
 
         gate.complete();
         await tester.pumpAndSettle();
         expect(
           service.calls,
-          unorderedEquals([for (var i = 2; i <= 5; i++) '1012A0$i']),
+          unorderedEquals([for (var i = 1; i <= 5; i++) '1012A0$i']),
         );
 
         await tester.tap(find.byKey(const ValueKey('stock-header-back')));
@@ -1696,7 +1697,7 @@ void main() {
 
       testWidgets(
         'when a variation is out of stock, its in-stock catalogue siblings '
-        'appear as cards with image space, real description, per-location '
+        'appear as cards with no image box, real description, per-location '
         'availability and a View details button',
         (tester) async {
           await pumpCatalogue(tester);
@@ -1712,9 +1713,10 @@ void main() {
               find.byKey(ValueKey('similar-fabric-$itemNo')),
               findsOneWidget,
             );
+            // The image box is hidden until the API provides images.
             expect(
               find.byKey(ValueKey('similar-fabric-image-$itemNo')),
-              findsOneWidget,
+              findsNothing,
             );
             expect(
               find.byKey(ValueKey('similar-fabric-view-details-$itemNo')),
@@ -1726,12 +1728,6 @@ void main() {
                   .getSize(find.byKey(ValueKey('similar-fabric-$itemNo')))
                   .width,
               216,
-            );
-            expect(
-              tester
-                  .getSize(find.byKey(ValueKey('similar-fabric-image-$itemNo')))
-                  .height,
-              140,
             );
           }
           expect(find.text('Same tone, warm weave'), findsWidgets);
@@ -1776,8 +1772,13 @@ void main() {
 
         expect(find.byType(VariationDetailScreen), findsOneWidget);
         expect(find.text('Variation 200209'), findsOneWidget);
-        await _swipeOnDetail(tester);
-        expect(service.calls.last, '200209');
+        // Already checked to be offered as a similar fabric: shown at once,
+        // without asking the API again.
+        expect(service.calls.where((c) => c == '200209'), hasLength(1));
+        expect(
+          find.byKey(const ValueKey('variation-detail-availability-card')),
+          findsOneWidget,
+        );
       });
 
       testWidgets(
@@ -1882,70 +1883,200 @@ void main() {
     });
   });
 
-  for (final locale in const [Locale('en'), Locale('ar')]) {
-    testWidgets('by default the list has no swipe message, arrows or pull; '
-        'the message is at the top of the variation page ($locale)', (
-      tester,
-    ) async {
-      expect(const CheckAvailabilityScreen().swipeToCheckEnabled, isFalse);
-      final stock = FakeStockLookupService();
-      await _pumpStockScreen(
-        tester,
-        390,
-        catalogueSearchService: FakeItemCatalogueSearchService()
-          ..defaultResultBuilder = _singleVariationExactMatch,
-        checkAvailabilityService: stock,
-        locale: locale,
-        swipeToCheckEnabled: false,
-      );
-      await tester.enterText(find.byType(TextField), '200201');
-      await tester.tap(find.byIcon(Icons.search_rounded).first);
-      await tester.pumpAndSettle();
+  for (final locale in const [Locale('en'), Locale('ar'), Locale('fr')]) {
+    group('Swiping between variations ($locale)', () {
+      // Forward is to the left, except in Arabic.
+      final forward = locale.languageCode == 'ar' ? 300.0 : -300.0;
+      final pageMessage = find.byKey(const ValueKey('variation-swipe-message'));
 
-      expect(find.byType(SwipeToCheckHint), findsNothing);
-      expect(find.byType(SwipeToCheckArrows), findsNothing);
-      await _swipeToCheck(tester, '200201');
-      await _swipeToCheck(tester, '200201', dx: -160);
-      expect(stock.calls, isEmpty);
+      Future<FakeStockLookupService> pumpList(
+        WidgetTester tester, {
+        required int count,
+        double width = 390,
+        double height = 800,
+      }) async {
+        final stock = FakeStockLookupService()
+          ..defaultResultBuilder = (rawCode) => StockLookupSuccess(
+            rawCode,
+            scannedAt: DateTime(2026),
+            availabilityByLocation: const [
+              StockLocationAvailability(
+                locationCode: 'DXB-01',
+                remainingQuantity: 72,
+                unitOfMeasureCode: 'MT',
+              ),
+            ],
+          );
+        await _pumpStockScreen(
+          tester,
+          width,
+          height: height,
+          catalogueSearchService: FakeItemCatalogueSearchService()
+            ..defaultResultBuilder = (query) => ItemCatalogueExactMatch(
+              query,
+              BusinessCentralItemSearchGroup(
+                commonItemNo: '2002',
+                totalInventory: 0,
+                variations: [
+                  for (var i = 1; i <= count; i++)
+                    BusinessCentralItemVariation(
+                      id: '20020$i',
+                      itemNo: '20020$i',
+                      commonItemNo: '2002',
+                    ),
+                ],
+              ),
+            ),
+          checkAvailabilityService: stock,
+          locale: locale,
+          swipeToCheckEnabled: false,
+        );
+        await tester.enterText(find.byType(TextField), '2002');
+        await tester.tap(find.byIcon(Icons.search_rounded).first);
+        await tester.pumpAndSettle();
+        return stock;
+      }
 
-      await tester.tap(find.byKey(const ValueKey('variation-200201')));
-      await tester.pumpAndSettle();
-      final hint = find.byType(SwipeToCheckHint);
-      expect(hint, findsOneWidget);
-      expect(
-        tester.getBottomLeft(hint).dy,
-        lessThan(
-          tester
-              .getTopLeft(
-                find.byKey(const ValueKey('variation-detail-item-no')),
-              )
-              .dy,
-        ),
-      );
-      // Nothing is checked until the fabric is pulled in the reading
-      // direction, far enough.
-      final sign = locale.languageCode == 'ar' ? -1.0 : 1.0;
-      final arrows = find.byKey(
-        const ValueKey('variation-detail-swipe-arrows'),
-      );
-      expect(arrows, findsOneWidget);
-      await _swipeOnDetail(tester, dx: 60 * sign);
-      await _swipeOnDetail(tester, dx: -160 * sign);
-      expect(stock.calls, isEmpty);
-      expect(find.byType(CircularProgressIndicator), findsNothing);
+      Future<void> open(WidgetTester tester, String itemNo) async {
+        final row = find.byKey(ValueKey('variation-$itemNo'));
+        await tester.ensureVisible(row);
+        await tester.pumpAndSettle();
+        await tester.tap(row);
+        await tester.pumpAndSettle();
+      }
 
-      await _swipeOnDetail(tester, dx: 160 * sign);
-      expect(stock.calls, ['200201']);
-      expect(
-        find.byKey(const ValueKey('variation-detail-availability-card')),
-        findsOneWidget,
-      );
-      // The message and arrows have done their job, and a second pull does
-      // not ask again.
-      expect(hint, findsNothing);
-      expect(arrows, findsNothing);
-      await _swipeOnDetail(tester, dx: 160 * sign);
-      expect(stock.calls, ['200201']);
+      String shown(WidgetTester tester) => tester
+          .widget<Text>(find.byKey(const ValueKey('variation-detail-item-no')))
+          .data!;
+
+      testWidgets('moves forward and back through the catalogue, checking '
+          'each variation once by itself', (tester) async {
+        final stock = await pumpList(tester, count: 3);
+        // The list has no message of its own, and checks nothing.
+        expect(find.byType(SwipeBetweenHint), findsNothing);
+        expect(find.byType(SwipeToCheckHint), findsNothing);
+        expect(find.byType(SwipeToCheckArrows), findsNothing);
+        expect(stock.calls, isEmpty);
+
+        await open(tester, '200201');
+        final availability = find.byKey(
+          const ValueKey('variation-detail-availability-card'),
+        );
+        expect(shown(tester), '200201');
+        expect(pageMessage, findsOneWidget);
+        expect(availability, findsOneWidget);
+
+        // Nothing before the first variation.
+        await _swipePage(tester, -forward);
+        expect(shown(tester), '200201');
+
+        await _swipePage(tester, forward);
+        expect(shown(tester), '200202');
+        expect(find.textContaining('200202'), findsNWidgets(2));
+        expect(pageMessage, findsOneWidget);
+        expect(availability, findsOneWidget);
+        // The variation just left is now one of the similar fabrics.
+        expect(
+          find.byKey(const ValueKey('similar-fabric-200201')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('similar-fabric-200202')),
+          findsNothing,
+        );
+
+        // Three variations, three requests, although each one was needed
+        // by its own page and by the similar fabrics.
+        expect(stock.calls, unorderedEquals(['200201', '200202', '200203']));
+
+        await _swipePage(tester, forward);
+        expect(shown(tester), '200203');
+        // Nothing after the last one.
+        await _swipePage(tester, forward);
+        expect(shown(tester), '200203');
+
+        // Going back shows what is already known.
+        stock.calls.clear();
+        await _swipePage(tester, -forward);
+        await _swipePage(tester, -forward);
+        expect(shown(tester), '200201');
+        expect(availability, findsOneWidget);
+        expect(stock.calls, isEmpty);
+
+        // Pulling the page down asks the API again.
+        await tester.fling(
+          find.byKey(const ValueKey('variation-detail-item-no')),
+          const Offset(0, 300),
+          1000,
+        );
+        await tester.pumpAndSettle();
+        expect(stock.calls, ['200201']);
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('a failed check is tried again, not shared', (tester) async {
+        final stock = await pumpList(tester, count: 2);
+        final answer = stock.defaultResultBuilder;
+        stock.defaultResultBuilder = StockLookupRetryableFailure.new;
+        await open(tester, '200201');
+        final retry = find.byKey(const ValueKey('variation-detail-retry'));
+        expect(retry, findsOneWidget);
+        stock.defaultResultBuilder = answer;
+        await _swipePage(tester, forward);
+        expect(shown(tester), '200202');
+        expect(
+          find.byKey(const ValueKey('variation-detail-availability-card')),
+          findsOneWidget,
+        );
+        await _swipePage(tester, -forward);
+        await tester.tap(retry);
+        await tester.pumpAndSettle();
+        expect(retry, findsNothing);
+        expect(
+          find.byKey(const ValueKey('variation-detail-availability-card')),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('starts from the variation that was opened', (tester) async {
+        await pumpList(tester, count: 3);
+        await open(tester, '200202');
+        expect(shown(tester), '200202');
+        await _swipePage(tester, -forward);
+        expect(shown(tester), '200201');
+      });
+
+      testWidgets('a lone variation has no swipe message', (tester) async {
+        await pumpList(tester, count: 1);
+        await open(tester, '200201');
+        expect(pageMessage, findsNothing);
+      });
+
+      for (final (width, height) in [
+        (320.0, 568.0),
+        (844.0, 390.0),
+        (768.0, 1024.0),
+        (1280.0, 800.0),
+      ]) {
+        testWidgets('works at ${width.toInt()}x${height.toInt()}', (
+          tester,
+        ) async {
+          await pumpList(tester, count: 3, width: width, height: height);
+          await open(tester, '200201');
+          final item = find.byKey(const ValueKey('variation-detail-item-no'));
+          await tester.ensureVisible(item);
+          await tester.pumpAndSettle();
+          await _swipePage(tester, forward.sign * width * 0.7);
+          expect(shown(tester), '200202');
+          // Each page still scrolls up and down.
+          final specs = find.byKey(
+            const ValueKey('variation-detail-specs-card'),
+          );
+          await tester.ensureVisible(specs);
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+        });
+      }
     });
   }
 
@@ -2091,16 +2222,11 @@ void main() {
       await tester.pump();
       await tester.tap(block);
       await tester.pumpAndSettle();
-      expect(stockLookupService.calls, isEmpty);
-      await _swipeOnDetail(
-        tester,
-        dx: locale.languageCode == 'ar' ? -160 : 160,
-      );
       return stockLookupService;
     }
 
     testWidgets(
-      'a pull runs a fresh exact-itemNo lookup and shows each location\'s own '
+      'opening runs a fresh exact-itemNo lookup and shows each location\'s own '
       'real quantity and status — never summed into a total',
       (tester) async {
         final service = await openDetail(
@@ -2224,13 +2350,6 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('variation-200201')));
       await tester.pumpAndSettle();
-      // The similar fabrics do not wait for the pull.
-      expect(
-        find.byKey(const ValueKey('similar-fabric-200202')),
-        findsOneWidget,
-      );
-      await _swipeOnDetail(tester);
-
       expect(
         find.byKey(const ValueKey('variation-detail-status-available')),
         findsOneWidget,
@@ -2256,11 +2375,12 @@ void main() {
       await tester.tap(view);
       await tester.pumpAndSettle();
       expect(find.text('Variation 200202'), findsOneWidget);
-      // The one sibling not yet checked for the similar section (200201 was
-      // only looked up by its own page), then its own fresh lookup.
-      expect(stock.calls, ['200201']);
-      await _swipeOnDetail(tester);
-      expect(stock.calls, unorderedEquals(['200202', '200201']));
+      // Everything it shows was answered moments ago.
+      expect(
+        find.byKey(const ValueKey('similar-fabric-200201')),
+        findsOneWidget,
+      );
+      expect(stock.calls, isEmpty);
       await tester.tap(find.text('Stock'));
       await tester.pumpAndSettle();
       expect(find.byType(VariationDetailScreen), findsNothing);

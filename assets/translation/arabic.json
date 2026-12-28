@@ -73,6 +73,7 @@
     "callUnavailable": "رقم هاتف الطلبات غير متوفر لمنطقتك بعد.",
     "whatsappUnavailable": "واتساب غير متوفر لمنطقتك بعد.",
     "swipeHint": "اسحب الصنف إلى اليسار لقصّ الخيط والتحقق من التوفر",
+    "swipeBetweenHint": "اسحب يمينًا أو يسارًا للتنقل بين التشكيلات",
     "variationLabel": "التشكيلة",
     "viewDetails": "عرض التفاصيل",
     "detailTitle": "التشكيلة {code}",

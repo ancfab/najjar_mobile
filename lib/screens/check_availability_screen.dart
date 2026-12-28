@@ -109,8 +109,8 @@ class CheckAvailabilityScreen extends StatefulWidget {
   final WhatsAppLauncher whatsAppLauncher;
 
   /// Whether a row of the list can be pulled to check its stock, with the
-  /// message explaining it. Off for now: the message is on the variation
-  /// page instead. Set to true to bring both back here.
+  /// message explaining it. Off for now: stock is checked on the variation
+  /// page, and the list is only searched and scrolled.
   final bool swipeToCheckEnabled;
 
   @override
@@ -285,6 +285,7 @@ class _CheckAvailabilityScreenState extends State<CheckAvailabilityScreen> {
         _catalogueGroups = const [];
         _selectedCatalogueGroup = null;
         _variationAvailability.clear();
+        _recentLookups.clear();
         _checkedVariations.clear();
       });
       return;
@@ -301,6 +302,7 @@ class _CheckAvailabilityScreenState extends State<CheckAvailabilityScreen> {
       _catalogueGroups = const [];
       _selectedCatalogueGroup = null;
       _variationAvailability.clear();
+      _recentLookups.clear();
       _checkedVariations.clear();
     });
 
@@ -382,6 +384,7 @@ class _CheckAvailabilityScreenState extends State<CheckAvailabilityScreen> {
     setState(() {
       _selectedCatalogueGroup = group;
       _variationAvailability.clear();
+      _recentLookups.clear();
       _checkedVariations.clear();
     });
   }
@@ -471,11 +474,44 @@ class _CheckAvailabilityScreenState extends State<CheckAvailabilityScreen> {
     }
   }
 
+  /// How long a stock answer is shared between the variation pages and
+  /// "Similar fabrics" before the API is asked again.
+  static const Duration _shareLookupsFor = Duration(minutes: 2);
+
+  final Map<String, ({DateTime at, Future<StockLookupResult> result})>
+  _recentLookups = {};
+
+  /// Looks [itemNo] up, or joins its lookup already running or just
+  /// answered, so swiping to a fabric whose stock is already known shows it
+  /// at once. Failures are never shared: the next caller tries again.
+  Future<StockLookupResult> _lookupShared(String itemNo) {
+    final now = DateTime.now();
+    final recent = _recentLookups[itemNo];
+    if (recent != null && now.difference(recent.at) < _shareLookupsFor) {
+      return recent.result;
+    }
+    final result = _checkAvailabilityService.lookup(itemNo);
+    _recentLookups[itemNo] = (at: now, result: result);
+    void forget() {
+      if (identical(_recentLookups[itemNo]?.result, result)) {
+        _recentLookups.remove(itemNo);
+      }
+    }
+
+    result.then((answer) {
+      if (answer is! StockLookupSuccess && answer is! StockLookupNotFound) {
+        forget();
+      }
+    }, onError: (_) => forget());
+    return result;
+  }
+
   void _clearSelectedCatalogueGroup() {
     _checkAvailabilityGeneration++;
     setState(() {
       _selectedCatalogueGroup = null;
       _variationAvailability.clear();
+      _recentLookups.clear();
       _checkedVariations.clear();
     });
   }
@@ -498,7 +534,7 @@ class _CheckAvailabilityScreenState extends State<CheckAvailabilityScreen> {
 
     StockLookupResult result;
     try {
-      result = await _checkAvailabilityService.lookup(itemNo);
+      result = await _lookupShared(itemNo);
     } catch (error) {
       debugPrint('Check Availability lookup threw unexpectedly: $error');
       result = StockLookupUnexpectedFailure(itemNo);
@@ -550,27 +586,31 @@ class _CheckAvailabilityScreenState extends State<CheckAvailabilityScreen> {
     BusinessCentralItemSearchGroup group,
     BusinessCentralItemVariation variation,
   ) {
-    // For the page's "Similar fabrics"; the page looks up its own stock
-    // once the user pulls it.
+    // For the page's "Similar fabrics"; the page asks for its own stock.
     _checkSiblings(group, except: variation);
     Navigator.of(context).push(
       MaterialPageRoute(
         settings: const RouteSettings(name: VariationDetailScreen.routeName),
         builder: (_) => VariationDetailScreen(
           variation: variation,
+          variations: group.variations,
+          // Fills in the variation just swiped away from, now a sibling.
+          onVariationChanged: (current) =>
+              _checkSiblings(group, except: current),
           commonItemNo: group.commonItemNo,
           stockLookupService: _checkAvailabilityService,
+          firstLookup: _lookupShared,
           initials: _initials,
           region: _region,
           phoneLauncher: widget.phoneLauncher,
           whatsAppLauncher: widget.whatsAppLauncher,
           // Sibling checks are kept here, so opening another variation of
           // the same catalogue does not repeat them.
-          similarFabricsBuilder: (_) => ListenableBuilder(
+          similarFabricsBuilder: (_, current) => ListenableBuilder(
             listenable: _availabilityRevision,
             builder: (_, _) => Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: _buildSimilarFabrics(group, focused: variation),
+              children: _buildSimilarFabrics(group, focused: current),
             ),
           ),
         ),
@@ -819,8 +859,8 @@ class _CheckAvailabilityScreenState extends State<CheckAvailabilityScreen> {
   }
 }
 
-/// One "Similar fabrics in stock" card in the approved design: image space
-/// (a neutral placeholder — no image API exists), the exact `itemNo`, the
+/// One "Similar fabrics in stock" card in the approved design, with its
+/// image space commented out (no image API exists): the exact `itemNo`, the
 /// variation's real description, a dot + availability line and a navy
 /// "View details" button.
 ///
@@ -889,28 +929,30 @@ class _SimilarFabricCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Semantics(
-            label: context.t('stockCheck.imageUnavailable'),
-            child: Container(
-              key: ValueKey('similar-fabric-image-$itemNo'),
-              height: 140,
-              width: double.infinity,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(14),
-                gradient: const LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [Color(0xFFEFEBE4), Color(0xFFE2DCD1)],
-                ),
-              ),
-              child: const Icon(
-                Icons.image_outlined,
-                size: 34,
-                color: Color(0xFFB7AE9F),
-              ),
-            ),
-          ),
-          const SizedBox(height: 20),
+          // Fabric image box - hidden for now because the API has no fabric
+          // images. Uncomment to show it again.
+          // Semantics(
+          //   label: context.t('stockCheck.imageUnavailable'),
+          //   child: Container(
+          //     key: ValueKey('similar-fabric-image-$itemNo'),
+          //     height: 140,
+          //     width: double.infinity,
+          //     decoration: BoxDecoration(
+          //       borderRadius: BorderRadius.circular(14),
+          //       gradient: const LinearGradient(
+          //         begin: Alignment.topLeft,
+          //         end: Alignment.bottomRight,
+          //         colors: [Color(0xFFEFEBE4), Color(0xFFE2DCD1)],
+          //       ),
+          //     ),
+          //     child: const Icon(
+          //       Icons.image_outlined,
+          //       size: 34,
+          //       color: Color(0xFFB7AE9F),
+          //     ),
+          //   ),
+          // ),
+          // const SizedBox(height: 20),
           Directionality(
             textDirection: TextDirection.ltr,
             child: Text(

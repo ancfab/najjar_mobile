@@ -14,12 +14,10 @@ import '../utils/date_time_format.dart';
 import '../utils/responsive.dart';
 import '../widgets/custom_bottom_nav.dart';
 import '../widgets/stock_availability_widgets.dart';
-import '../widgets/swipe_to_check.dart';
+import '../widgets/swipe_between_hint.dart';
 
-/// Lookup lifecycle for [VariationDetailScreen].
+/// Lookup lifecycle for one [_VariationPage].
 enum _DetailLookupState {
-  /// Nothing looked up yet: the user has still to pull the variation.
-  idle,
   loading,
   success,
   notFound,
@@ -27,12 +25,13 @@ enum _DetailLookupState {
   temporarilyUnavailable,
 }
 
-/// Variation detail (Stock tab), in the approved design.
+/// Variation detail (Stock tab), in the approved design. Swiping left or
+/// right moves between the catalogue's [variations], one page each.
 ///
 /// Shows only real data: the variation's exact `itemNo`, catalogue
-/// (`commonItemNo`), description and unit from the catalogue search, plus,
-/// once the user pulls the variation (see [SwipeToCheck]), a fresh
-/// exact-`itemNo` lookup through the shared [StockLookupService]:
+/// (`commonItemNo`), description and unit from the catalogue search, plus an
+/// exact-`itemNo` lookup through the shared [StockLookupService] as each
+/// variation is reached:
 /// the combined status badge, each location with its own real remaining
 /// quantity and status (never summed across locations — CLAUDE.md §10;
 /// showing quantities is a product decision of 2026-12-23), how many
@@ -48,6 +47,9 @@ class VariationDetailScreen extends StatefulWidget {
     required this.variation,
     required this.commonItemNo,
     required this.stockLookupService,
+    this.firstLookup,
+    this.variations = const [],
+    this.onVariationChanged,
     this.initials,
     this.region,
     this.phoneLauncher = const PhoneLauncher(),
@@ -59,29 +61,155 @@ class VariationDetailScreen extends StatefulWidget {
   /// them (one opened from another's similar fabrics) in one step.
   static const String routeName = '/stock/variation';
 
+  /// The variation shown first.
   final BusinessCentralItemVariation variation;
+
+  /// Every variation the user can swipe to, in order, [variation] included.
+  /// Without it, [variation] is the only page.
+  final List<BusinessCentralItemVariation> variations;
+
+  /// Called when the user has swiped to another variation.
+  final ValueChanged<BusinessCentralItemVariation>? onVariationChanged;
+
   final String commonItemNo;
 
   /// Owned by the caller (the Check Availability screen) — never closed
   /// here.
   final StockLookupService stockLookupService;
 
+  /// Used instead of [stockLookupService] when a variation is first reached,
+  /// so the caller can share an answer it already has. Refreshing and
+  /// retrying always ask [stockLookupService].
+  final Future<StockLookupResult> Function(String itemNo)? firstLookup;
+
   final String? initials;
   final SupportRegionData? region;
   final PhoneLauncher phoneLauncher;
   final WhatsAppLauncher whatsAppLauncher;
 
-  /// Content of the "Similar fabrics in stock" section, shown whatever this
-  /// variation's own availability is. Supplied by the caller, which already
+  /// Content of a variation's "Similar fabrics in stock" section, shown
+  /// whatever its own availability is. Supplied by the caller, which already
   /// holds the sibling variations' stock; the section is omitted when null.
-  final WidgetBuilder? similarFabricsBuilder;
+  final Widget Function(BuildContext, BusinessCentralItemVariation)?
+  similarFabricsBuilder;
 
   @override
   State<VariationDetailScreen> createState() => _VariationDetailScreenState();
 }
 
 class _VariationDetailScreenState extends State<VariationDetailScreen> {
-  _DetailLookupState _state = _DetailLookupState.idle;
+  late final List<BusinessCentralItemVariation> _variations;
+  late int _index;
+  late final PageController _pages;
+
+  @override
+  void initState() {
+    super.initState();
+    final index = widget.variations.indexWhere(
+      (variation) => variation.itemNo == widget.variation.itemNo,
+    );
+    _variations = index < 0 ? [widget.variation] : widget.variations;
+    _index = index < 0 ? 0 : index;
+    _pages = PageController(initialPage: _index);
+  }
+
+  @override
+  void dispose() {
+    _pages.dispose();
+    super.dispose();
+  }
+
+  void _handlePageChanged(int index) {
+    setState(() => _index = index);
+    widget.onVariationChanged?.call(_variations[index]);
+  }
+
+  // Stock returns to the Check Availability screen this was opened from
+  // (keeping its search results); every other tab navigates normally.
+  void _handleBottomNavTap(int tabIndex) {
+    if (tabIndex == kMainNavIndexStock) {
+      Navigator.of(context).popUntil(
+        (route) => route.settings.name != VariationDetailScreen.routeName,
+      );
+      return;
+    }
+    handleMainBottomNavTap(context, tabIndex, ownTabIndex: kMainNavIndexNone);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return StockSheetScaffold(
+      title: context.t(
+        'stockCheck.detailTitle',
+        params: {'code': _variations[_index].itemNo},
+      ),
+      initials: widget.initials,
+      showBackButton: true,
+      bottom: [
+        OrderContactBar(
+          region: widget.region,
+          phoneLauncher: widget.phoneLauncher,
+          whatsAppLauncher: widget.whatsAppLauncher,
+        ),
+        SafeArea(
+          top: false,
+          child: CustomBottomNav(
+            // A drill-down of the Stock tab, so Stock stays selected;
+            // tapping it returns to the Check Availability root.
+            currentIndex: kMainNavIndexStock,
+            onTap: _handleBottomNavTap,
+          ),
+        ),
+      ],
+      // Follows the reading direction: in Arabic the next variation is to
+      // the left.
+      body: PageView.builder(
+        key: const ValueKey('variation-detail-pages'),
+        controller: _pages,
+        itemCount: _variations.length,
+        onPageChanged: _handlePageChanged,
+        itemBuilder: (context, index) => _VariationPage(
+          key: ValueKey('variation-page-${_variations[index].itemNo}'),
+          variation: _variations[index],
+          commonItemNo: widget.commonItemNo,
+          stockLookupService: widget.stockLookupService,
+          firstLookup: widget.firstLookup,
+          showSwipeHint: _variations.length > 1,
+          similarFabricsBuilder: widget.similarFabricsBuilder,
+        ),
+      ),
+    );
+  }
+}
+
+/// One variation's page: looks its stock up when first reached, then keeps
+/// the result while the user swipes to other variations and back.
+class _VariationPage extends StatefulWidget {
+  const _VariationPage({
+    super.key,
+    required this.variation,
+    required this.commonItemNo,
+    required this.stockLookupService,
+    required this.firstLookup,
+    required this.showSwipeHint,
+    required this.similarFabricsBuilder,
+  });
+
+  final BusinessCentralItemVariation variation;
+  final String commonItemNo;
+  final StockLookupService stockLookupService;
+  final Future<StockLookupResult> Function(String itemNo)? firstLookup;
+  final bool showSwipeHint;
+  final Widget Function(BuildContext, BusinessCentralItemVariation)?
+  similarFabricsBuilder;
+
+  @override
+  State<_VariationPage> createState() => _VariationPageState();
+}
+
+class _VariationPageState extends State<_VariationPage>
+    with AutomaticKeepAliveClientMixin {
+  _DetailLookupState _state = _DetailLookupState.loading;
   StockLookupResult? _result;
 
   /// Bumped per lookup so a stale response (or one landing after dispose)
@@ -89,12 +217,23 @@ class _VariationDetailScreenState extends State<VariationDetailScreen> {
   int _generation = 0;
 
   @override
+  bool get wantKeepAlive => true;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_lookup(widget.firstLookup));
+  }
+
+  @override
   void dispose() {
     _generation++;
     super.dispose();
   }
 
-  Future<void> _lookup() async {
+  Future<void> _lookup([
+    Future<StockLookupResult> Function(String itemNo)? lookup,
+  ]) async {
     final generation = ++_generation;
     if (_state != _DetailLookupState.loading) {
       setState(() => _state = _DetailLookupState.loading);
@@ -102,7 +241,7 @@ class _VariationDetailScreenState extends State<VariationDetailScreen> {
     final itemNo = widget.variation.itemNo;
     StockLookupResult result;
     try {
-      result = await widget.stockLookupService.lookup(itemNo);
+      result = await (lookup ?? widget.stockLookupService.lookup)(itemNo);
     } catch (error) {
       debugPrint('Variation detail lookup threw unexpectedly: $error');
       result = StockLookupUnexpectedFailure(itemNo);
@@ -128,8 +267,7 @@ class _VariationDetailScreenState extends State<VariationDetailScreen> {
     });
   }
 
-  /// The resolved combined level, or `null` before a lookup and while
-  /// loading/failed.
+  /// The resolved combined level, or `null` while loading/failed.
   StockAvailabilityLevel? get _level => switch (_state) {
     _DetailLookupState.success =>
       (_result as StockLookupSuccess).combinedAvailabilityLevel,
@@ -143,91 +281,47 @@ class _VariationDetailScreenState extends State<VariationDetailScreen> {
     _ => null,
   };
 
-  // Stock returns to the Check Availability screen this was opened from
-  // (keeping its search results); every other tab navigates normally.
-  void _handleBottomNavTap(int tabIndex) {
-    if (tabIndex == kMainNavIndexStock) {
-      Navigator.of(context).popUntil(
-        (route) => route.settings.name != VariationDetailScreen.routeName,
-      );
-      return;
-    }
-    handleMainBottomNavTap(context, tabIndex, ownTabIndex: kMainNavIndexNone);
-  }
-
   @override
   Widget build(BuildContext context) {
-    final variation = widget.variation;
+    super.build(context);
     final similarFabricsBuilder = widget.similarFabricsBuilder;
-    final isIdle = _state == _DetailLookupState.idle;
-    return StockSheetScaffold(
-      title: context.t(
-        'stockCheck.detailTitle',
-        params: {'code': variation.itemNo},
-      ),
-      initials: widget.initials,
-      showBackButton: true,
-      bottom: [
-        OrderContactBar(
-          region: widget.region,
-          phoneLauncher: widget.phoneLauncher,
-          whatsAppLauncher: widget.whatsAppLauncher,
-        ),
-        SafeArea(
-          top: false,
-          child: CustomBottomNav(
-            // A drill-down of the Stock tab, so Stock stays selected;
-            // tapping it returns to the Check Availability root.
-            currentIndex: kMainNavIndexStock,
-            onTap: _handleBottomNavTap,
-          ),
-        ),
-      ],
-      body: RefreshIndicator(
-        onRefresh: _lookup,
-        child: SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
-          child: ResponsiveMaxWidth(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Fabric image box - hidden for now because the API has no
-                // fabric images. Uncomment to show it again.
-                // StockEmptyPlaceholder(
-                //   key: const ValueKey('variation-image-placeholder'),
-                //   icon: Icons.image_outlined,
-                //   message: context.t('stockCheck.imageUnavailable'),
-                //   minHeight: 200,
-                // ),
-                // const SizedBox(height: 20),
-                if (isIdle) ...[
-                  const SwipeToCheckHint(key: ValueKey('stock-swipe-hint')),
-                  const SizedBox(height: 20),
-                ],
-                SwipeToCheck(
-                  // Keyed so it springs back while the message above it goes.
-                  key: const ValueKey('variation-detail-swipe'),
-                  enabled: isIdle,
-                  onCheck: () => unawaited(_lookup()),
-                  child: _buildIdentity(context),
+    return RefreshIndicator(
+      onRefresh: _lookup,
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+        child: ResponsiveMaxWidth(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Fabric image box - hidden for now because the API has no
+              // fabric images. Uncomment to show it again.
+              // StockEmptyPlaceholder(
+              //   key: const ValueKey('variation-image-placeholder'),
+              //   icon: Icons.image_outlined,
+              //   message: context.t('stockCheck.imageUnavailable'),
+              //   minHeight: 200,
+              // ),
+              // const SizedBox(height: 20),
+              if (widget.showSwipeHint) ...[
+                SwipeBetweenHint(
+                  key: const ValueKey('variation-swipe-message'),
+                  message: context.t('stockCheck.swipeBetweenHint'),
                 ),
-                if (!isIdle) ...[
-                  const SizedBox(height: 18),
-                  _buildAvailabilityCard(context),
-                ],
-                if (similarFabricsBuilder != null) ...[
-                  const SizedBox(height: 24),
-                  StockSectionTitle(
-                    context.t('stockCheck.similarFabricsTitle'),
-                  ),
-                  const SizedBox(height: 14),
-                  similarFabricsBuilder(context),
-                ],
                 const SizedBox(height: 20),
-                _SpecificationsCard(),
               ],
-            ),
+              _buildIdentity(context),
+              const SizedBox(height: 18),
+              _buildAvailabilityCard(context),
+              if (similarFabricsBuilder != null) ...[
+                const SizedBox(height: 24),
+                StockSectionTitle(context.t('stockCheck.similarFabricsTitle')),
+                const SizedBox(height: 14),
+                similarFabricsBuilder(context, widget.variation),
+              ],
+              const SizedBox(height: 20),
+              _SpecificationsCard(),
+            ],
           ),
         ),
       ),
@@ -282,13 +376,6 @@ class _VariationDetailScreenState extends State<VariationDetailScreen> {
               ),
             ),
             const SizedBox(width: 12),
-            if (_state == _DetailLookupState.idle)
-              const Padding(
-                padding: EdgeInsets.only(top: 10),
-                child: SwipeToCheckArrows(
-                  key: ValueKey('variation-detail-swipe-arrows'),
-                ),
-              ),
             if (level != null)
               Flexible(
                 child: KeyedSubtree(
@@ -338,8 +425,6 @@ class _VariationDetailScreenState extends State<VariationDetailScreen> {
 
   Widget _buildAvailabilityCard(BuildContext context) {
     switch (_state) {
-      case _DetailLookupState.idle:
-        return const SizedBox.shrink();
       case _DetailLookupState.loading:
         return _AvailabilityShell(
           key: const ValueKey('variation-detail-loading'),
